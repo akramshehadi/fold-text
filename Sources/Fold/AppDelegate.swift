@@ -180,14 +180,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   }
 
   private func saveState(from controller: ReaderWindowController? = nil) {
-    guard didFinishLaunching, !options.isAutomated, let controller = controller ?? activeController, let window = controller.window else { return }
+    guard didFinishLaunching, !options.isAutomated, let controller = controller ?? activeController, let frame = controller.frameForRestoring else { return }
     let defaults = UserDefaults.standard
     switch controller.model.source {
     case .welcome?: defaults.set("welcome", forKey: "lastSource")
     case .file(let url)?: defaults.set("file:" + url.path, forKey: "lastSource")
     default: defaults.set("empty", forKey: "lastSource")
     }
-    defaults.set(NSStringFromRect(window.frame), forKey: "lastFrame")
+    defaults.set(NSStringFromRect(frame), forKey: "lastFrame")
   }
 
   // MARK: File menu
@@ -254,7 +254,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     guard let url = PageFetcher.webURL(from: text) else {
       let failure = NSAlert()
       failure.messageText = "That does not look like a web address."
-      failure.informativeText = "Try something like https://example.com/article."
+      failure.informativeText = "Try something like example.com/article."
       failure.runModal()
       return
     }

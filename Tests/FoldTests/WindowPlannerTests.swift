@@ -127,4 +127,12 @@ final class WindowPlannerTests: XCTestCase {
     guard case .pages(let size) = planner.everything(startingAt: 880, atLeast: 150) else { return XCTFail("expected pages") }
     XCTAssertGreaterThanOrEqual(size.width, 880)
   }
+
+  func testAFullScreenWindowRemembersTheFrameItLeft() {
+    let windowed = NSRect(x: 100, y: 200, width: 900, height: 600)
+    let screen = NSRect(x: 0, y: 0, width: 3440, height: 1440)
+    XCTAssertEqual(WindowGeometry.frameToRemember(current: screen, isFullScreen: true, beforeFullScreen: windowed), windowed)
+    XCTAssertEqual(WindowGeometry.frameToRemember(current: windowed, isFullScreen: false, beforeFullScreen: nil), windowed)
+    XCTAssertEqual(WindowGeometry.frameToRemember(current: windowed, isFullScreen: false, beforeFullScreen: screen), windowed)
+  }
 }

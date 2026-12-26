@@ -99,6 +99,10 @@ struct WindowPlanner {
 }
 
 enum WindowGeometry {
+  static func frameToRemember(current: NSRect, isFullScreen: Bool, beforeFullScreen: NSRect?) -> NSRect {
+    isFullScreen ? (beforeFullScreen ?? current) : current
+  }
+
   static func frame(contentSize: CGSize, anchoredTopLeftOf current: NSRect, within visible: NSRect) -> NSRect {
     let width = min(max(contentSize.width, FoldLayoutMetrics.minWindow.width), visible.width)
     let height = min(max(contentSize.height, FoldLayoutMetrics.minWindow.height), visible.height)

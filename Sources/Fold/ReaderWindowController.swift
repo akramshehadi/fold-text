@@ -418,8 +418,21 @@ final class ReaderWindowController: NSWindowController, NSWindowDelegate, NSMenu
     host?.readerDidChange(self)
   }
 
+  /// The frame to come back to on the next launch. A full screen window remembers the frame it left.
+  var frameForRestoring: NSRect? {
+    guard let window else { return nil }
+    return WindowGeometry.frameToRemember(current: window.frame, isFullScreen: window.styleMask.contains(.fullScreen), beforeFullScreen: frameBeforeFullScreen)
+  }
+  private var frameBeforeFullScreen: NSRect?
+
+  func windowWillEnterFullScreen(_ notification: Notification) {
+    frameBeforeFullScreen = spring.isActive ? spring.targetFrame : window?.frame
+  }
   func windowDidEnterFullScreen(_ notification: Notification) { foldView.needsDisplay = true }
-  func windowDidExitFullScreen(_ notification: Notification) { foldView.needsDisplay = true }
+  func windowDidExitFullScreen(_ notification: Notification) {
+    frameBeforeFullScreen = nil
+    foldView.needsDisplay = true
+  }
 
   func windowWillClose(_ notification: Notification) {
     spring.cancel()
