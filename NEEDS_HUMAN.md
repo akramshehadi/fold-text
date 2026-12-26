@@ -15,3 +15,4 @@ Fold was built and tested with nobody at the keyboard. The checks below could no
 | Services menu | Needs another app and a system menu. | Select text in Safari, choose Services > Read in Fold. |
 | Sleep and wake | The machine was not put to sleep. | Sleep the Mac with a window open and wake it. |
 | A second display | Both displays were connected, but moving a window between them by hand was not tested. | Drag a window to the other display and press ⌘3. |
+| Leaving full screen | Entering full screen was tested on the large display. The test tools could not press the menu item again while the window sat on its own Space. Quitting in full screen and relaunching was tested and comes back as a window. | Press ⌃⌘F twice. The window should return to its earlier size with the text refolded. |

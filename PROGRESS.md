@@ -85,3 +85,7 @@ Round 4 done (`eeeafd3`, `0ac5f12`): headings stay with their text, lead-ins and
 Round 5 done: 18 states rendered and viewed in light and dark. One cosmetic flaw, issue 32, fixed. No functional bug. 218 tests pass.
 
 Next: DELIVER. Clean checkout build, final live pass on that build, screenshots/, README.
+
+## Update, DELIVER
+
+Done: Release build from a clean clone with no compiler warnings, final live pass on that build, `screenshots/` (12 renders, one live window capture, the icon), `dist/Fold.app` (not in git), README.md. All phases complete.
