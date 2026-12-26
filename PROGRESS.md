@@ -1,0 +1,30 @@
+# PROGRESS
+
+Read this first after any restart. Continue from "Next", do not start over.
+
+## Preflight (2026-12-25) — done
+
+| Check | Result | Workaround |
+|---|---|---|
+| Xcode | 26.2 (17C52), Swift 6.2.3, macOS 26.7.2, Apple M2 Max, 32 GB | `xcrun` prints harmless "couldn't create cache file" warnings inside the command sandbox. Always pass `-derivedDataPath build/DerivedData`. |
+| Tools | git, xcodegen, ffmpeg, sips, iconutil present. No swiftlint. | Not needed. |
+| Web search | Works (WebSearch tool). | — |
+| Disk | 603 GB free | — |
+| Launch an app | `open` and direct binary launch are crippled inside the Bash sandbox (no WindowServer/XPC). | Launch with computer-use `open_application` by bundle id. First grant: start the binary once from Bash so it is "running", call `request_access` with its name, kill it, then `open_application`. |
+| Screenshot | `screencapture` fails in sandbox ("could not create image from display"). | computer-use `app_screenshot` works per window. Also build an in-app debug snapshot/frame dumper for animation sequences. |
+| UI control | computer-use `app_click` / `app_key` verified on a test app (click registered, counter went 0 -> 1). The classifier requires a fresh `app_screenshot` in an earlier response before clicks. | — |
+| Process control | Sandbox hides processes from earlier commands; `pkill`/`kill` of apps I launched needs the unsandboxed retry. | Only ever kill apps this run launched. |
+
+## Status
+- [x] Preflight
+- [ ] Phase 1: invent + uniqueness
+- [ ] Phase 2: design
+- [ ] Phase 3: build
+- [ ] Phase 4: test/polish (5+ rounds)
+- [ ] Deliver
+
+## Next
+Phase 1: write 30+ raw ideas in IDEAS.md, shortlist 6, search for prior art.
+
+## Known issues
+None yet.
