@@ -43,6 +43,6 @@ final class FooterTextTests: XCTestCase {
   }
 
   func testACutSentenceSaysSoInsteadOfClaimingEverything() {
-    XCTAssertEqual(FooterText.summary(shown: 1, of: 1, readingProgress: nil, cutShort: true), "cut short \u{00B7} widen the window")
+    XCTAssertEqual(FooterText.summary(shown: 1, of: 1, readingProgress: nil, cutShort: true), "cut short \u{00B7} widen")
   }
 }

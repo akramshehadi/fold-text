@@ -45,3 +45,19 @@ Above 2000 sentences the sentence model costs about a millisecond per sentence e
 ## The gist never exceeds twelve sentences
 
 The Gist was 12% of the text. On a 5370 sentence file that is 644 sentences, which is not a gist. It is now 12% with a floor of 3 and a ceiling of 12, so Cmd 2 always lands on a window you can take in at a glance. Unfold a Step still grows from there.
+
+## Full screen reads as a book spread
+
+In full screen Fold sets at most three columns, centred, at body size. A window on the same 3440 point display can use seven. Seven columns across a whole display is a newspaper wall, and nobody reads that way with nothing else on screen. Three columns is a spread you can hold in view.
+
+## Quitting in full screen comes back as a window
+
+Fold remembers the frame the window had before it went full screen and reopens there. It does not reopen in full screen. A reader whose size means something should not come back at a size you did not choose.
+
+## Is it remarkable? (end of Phase 4)
+
+The honest answer after five rounds. The core idea holds up. Resizing a window and watching an article shrink to its one essential sentence, with the last line always on the bottom margin, is a thing you show somebody. It needs no account, no key and no network, and it has no settings you must touch. That clears the bar set in Phase 1, so there is no return to Phase 1.
+
+What stays ordinary. The ranking is extractive, so the gist is made of the author's sentences and reads a little abrupt when a kept sentence leans on a dropped one. The anaphora rule and the fold marks soften that and do not remove it. A generative model would read smoother and would cost the property that every visible word is the author's. That trade was made on purpose and is recorded here so the next person does not undo it by accident.
+
+Known cosmetic limits left in. A heading directly above a sub-heading shows both. A heading can sit at a column foot with a single line of its text under it.

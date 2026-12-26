@@ -5,7 +5,7 @@ enum FooterText {
   static func summary(shown k: Int, of total: Int, readingProgress: Double?, cutShort: Bool = false) -> String {
     var text: String
     if cutShort {
-      text = "cut short \u{00B7} widen the window"
+      text = "cut short \u{00B7} widen"
     } else if k >= total {
       text = "everything \u{00B7} \(total) \(total == 1 ? "sentence" : "sentences")"
     } else {
