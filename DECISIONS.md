@@ -16,3 +16,12 @@ Chosen over Window synth after running both prototypes. Reasons in UNIQUENESS.md
 
 ## Long documents
 A text too long for the largest window shows as much as fits, and the footer says how much is folded away. Text size (Cmd +/-) is the second lever. No scrolling anywhere, because scrolling would break the one rule that the window is the throttle.
+
+## Visual direction is Galley (2026-12-25)
+Three directions were rendered from the real sample text: Galley (paper and serif), Instrument (dark, mono, spine map) and Broadsheet (masthead, justified columns). Galley won because a proof sheet says what the app promises, that the text is the original with marks on it. It takes the document map from Instrument as a footer gauge and the display scaling from Broadsheet. Details are in DESIGN.md.
+
+## Fold is silent (2026-12-25)
+No sound design. A reading app that makes noise gets muted. Touch feedback on the trackpad replaces it and can be switched off.
+
+## Input paths (2026-12-25)
+Paste, file open, drag and drop, the Services menu and a dropped web link. Fetching a link is the only feature that needs the network. Everything else is local.

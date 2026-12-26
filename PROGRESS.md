@@ -38,3 +38,11 @@ None yet.
 
 ## Next
 Phase 2: DESIGN.md brief, three rendered visual directions, pick one, icon.
+
+## Phase 2: done (2026-12-25)
+- Three directions rendered in design/mockups (A, B, C). Galley chosen and refined in light and dark (A2 files).
+- DESIGN.md written. Icon drawn by design/icon/icon.swift into design/icon/out.
+
+## Phase 3: in progress
+- Subagent is building Sources/FoldCore, tests and project.yml.
+- Next: verify the core myself, then build the app UI on top (window, fold view, menus, states), signature moment first.
