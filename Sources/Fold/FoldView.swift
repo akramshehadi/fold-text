@@ -49,6 +49,8 @@ final class FoldView: NSView {
   private var transition: PageTransition?
   var isCrossfading: Bool { transition != nil }
   var swipe = SwipeAccumulator()
+  /// Moves the window by its background; tests replace it.
+  lazy var dragWindow: (NSEvent) -> Void = { [weak self] event in self?.window?.performDrag(with: event) }
   var performHaptic: (NSHapticFeedbackManager.FeedbackPattern) -> Void = {
     NSHapticFeedbackManager.defaultPerformer.perform($0, performanceTime: .now)
   }

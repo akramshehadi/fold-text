@@ -102,3 +102,11 @@ Known gaps: no real trackpad was used, ⌘C on a selection was not pressed live,
 
 Next: nothing planned.
 
+## Update, window drag regression (2026-12-25)
+
+Done: issue 37. A press off the text moves the window again. 235 tests pass. `dist/Fold.app` rebuilt.
+
+Known gap: the window move was not seen live.
+
+Next: nothing planned.
+

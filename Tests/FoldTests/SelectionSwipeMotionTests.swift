@@ -75,6 +75,25 @@ final class SelectionSwipeMotionTests: XCTestCase {
     XCTAssertTrue(layout.text.hasPrefix(picked), "[\(picked.debugDescription)] vs [\(String(layout.text.prefix(40)).debugDescription)]")
   }
 
+  func testPressingOutsideTheTextMovesTheWindowAndSelectsNothing() throws {
+    let (view, _, _) = makeView()
+    let layout = try XCTUnwrap(view.currentLayout())
+    let line = try XCTUnwrap(layout.lines.first)
+    var drags = 0
+    view.dragWindow = { _ in drags += 1 }
+    let aboveTheText = CGPoint(x: line.rect.midX, y: line.rect.minY - 20)
+    let inTheMargin = CGPoint(x: line.rect.minX - 20, y: line.rect.midY)
+    for point in [aboveTheText, inTheMargin] {
+      view.mouseDown(with: mouse(.leftMouseDown, at: point, in: view))
+      view.mouseDragged(with: mouse(.leftMouseDragged, at: CGPoint(x: line.rect.maxX, y: line.rect.midY + 40), in: view))
+      view.mouseUp(with: mouse(.leftMouseUp, at: CGPoint(x: line.rect.maxX, y: line.rect.midY + 40), in: view))
+      XCTAssertNil(view.selectedText, "\(point)")
+    }
+    XCTAssertEqual(drags, 2)
+    view.mouseDown(with: mouse(.leftMouseDown, at: CGPoint(x: line.rect.midX, y: line.rect.midY), in: view))
+    XCTAssertEqual(drags, 2, "a press on the text starts a selection, not a window move")
+  }
+
   func testADoubleClickSelectsAWordAndAPlainClickClearsIt() throws {
     let (view, _, _) = makeView()
     let layout = try XCTUnwrap(view.currentLayout())

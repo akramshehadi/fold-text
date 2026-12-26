@@ -17,3 +17,4 @@ Fold was built and tested with nobody at the keyboard. The checks below could no
 | Sleep and wake | The machine was not put to sleep. | Sleep the Mac with a window open and wake it. |
 | A second display | Both displays were connected, but moving a window between them by hand was not tested. | Drag a window to the other display and press ⌘3. |
 | Leaving full screen | Entering full screen was tested on the large display. The test tools could not press the menu item again while the window sat on its own Space. Quitting in full screen and relaunching was tested and comes back as a window. | Press ⌃⌘F twice. The window should return to its earlier size with the text refolded. |
+| Moving the window | Broken by the selection work and fixed (issue 37). Covered by a unit test only. A live drag could not be driven. | Quit Fold and reopen `dist/Fold.app`. Drag by the top strip, then by a side margin. Both should move the window. Dragging on text should select. |

@@ -57,9 +57,10 @@ extension FoldView {
       return
     }
     focusedMark = nil
-    guard case .reading = model.state, let layout, let index = layout.characterIndex(at: point) else {
+    guard isOverText(point), let layout, let index = layout.characterIndex(at: point) else {
       selection = nil
-      super.mouseDown(with: event)
+      // A double-click goes on to the title bar, which zooms the window.
+      if event.clickCount > 1 { super.mouseDown(with: event) } else { dragWindow(event) }
       return
     }
     if event.clickCount >= 3 {
