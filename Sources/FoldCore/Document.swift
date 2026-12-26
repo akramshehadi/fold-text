@@ -130,6 +130,7 @@ struct SentenceSplitter {
   static func merge(_ raw: [String]) -> [String] {
     var out: [String] = []
     var carry: String?
+    var parenthesisCarries = 0
     for (idx, piece) in raw.enumerated() {
       var s = piece
       if let c = carry {
@@ -144,9 +145,27 @@ struct SentenceSplitter {
         carry = s
         continue
       }
+      if !isLast, parenthesisCarries < maxParenthesisCarries, leavesParenthesisOpen(s) {
+        parenthesisCarries += 1
+        carry = s
+        continue
+      }
+      parenthesisCarries = 0
       out.append(s)
     }
     return out
+  }
+
+  /// A full stop inside brackets, as in "(c. 1967)", does not end the sentence. The cap stops a stray
+  /// bracket from swallowing a paragraph.
+  private static let maxParenthesisCarries = 2
+
+  private static func leavesParenthesisOpen(_ s: String) -> Bool {
+    var depth = 0
+    for ch in s {
+      if ch == "(" { depth += 1 } else if ch == ")" { depth = max(0, depth - 1) }
+    }
+    return depth > 0
   }
 
   private static func startsLowercaseWord(_ s: String) -> Bool {

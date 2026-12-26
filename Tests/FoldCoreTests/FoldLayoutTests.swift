@@ -227,6 +227,31 @@ final class FoldLayoutTests: XCTestCase {
     XCTAssertEqual(body.textArea, CGRect(x: 36, y: 40, width: 1200 - 72, height: 800 - 40 - FoldLayoutMetrics.footer))
   }
 
+  func testAHeadingIsNeverLeftAtTheFootOfAColumn() throws {
+    let data = try Data(contentsOf: Fixtures.url("wikipedia-ted-nelson.html"))
+    let doc = try XCTUnwrap(TextImporter.document(fromHTML: data, baseURL: nil))
+    let engine = FoldLayoutEngine()
+    engine.setDocument(doc.sentences)
+    let fold = Fold(count: doc.sentences.count, ranking: Ranker.leadRanking(doc))
+    var multiColumnLayouts = 0
+    for width in stride(from: 800, through: 2400, by: 100) {
+      for height in stride(from: 500, through: 1300, by: 80) {
+        let result = engine.layout(fold: fold, size: CGSize(width: CGFloat(width), height: CGFloat(height)), style: style)
+        guard result.columnCount > 1 else { continue }
+        multiColumnLayouts += 1
+        let used = Set(result.lines.map(\.column))
+        for column in used where used.contains(column + 1) {
+          let frame = result.columnRects[column]
+          let inColumn = result.sentences.filter { frame.contains(CGPoint(x: $0.rect.midX, y: $0.rect.maxY - 1)) }
+          guard let last = inColumn.max(by: { $0.rect.maxY < $1.rect.maxY }), inColumn.count > 1 else { continue }
+          XCTAssertFalse(doc.sentences[last.index].isHeading,
+                         "\(width)x\(height) column \(column) ends on \"\(doc.sentences[last.index].text)\"")
+        }
+      }
+    }
+    XCTAssertGreaterThan(multiColumnLayouts, 50)
+  }
+
   func testBiggerBodySizeShowsFewerSentences() throws {
     let (engine, _, fold) = try sample()
     let size = CGSize(width: 620, height: 560)

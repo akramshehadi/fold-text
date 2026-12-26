@@ -84,6 +84,22 @@ final class ProseRankingTests: XCTestCase {
     XCTAssertEqual(Ranker.proseWeakness(texts, language: nil, checkVerbs: true), [false, true, false, true])
   }
 
+  func testLeadInsAndListTailsLookUnfinished() {
+    let unfinished = [
+      "Jaron Lanier explained the difference between the World Wide Web and Nelson's vision, and the implications:",
+      "hypertext and hypermedia in 1963 and first published in 1965"
+    ]
+    for text in unfinished { XCTAssertTrue(Ranker.looksUnfinished(text), text) }
+    let whole = [
+      "He coined the terms hypertext and hypermedia in 1963 and published them in 1965.",
+      "iPhone sales rose again that year.",
+      "The committee asked \"why now?\"",
+      "A heading without a full stop",
+      "\u{6587}\u{7AE0}\u{306F}\u{7A93}\u{306B}\u{5408}\u{308F}\u{305B}\u{3066}\u{6298}\u{308A}\u{305F}\u{305F}\u{307E}\u{308C}\u{308B}\u{3002}"
+    ]
+    for text in whole { XCTAssertFalse(Ranker.looksUnfinished(text), text) }
+  }
+
   func testWeakSentencesStayInTheRankingButSinkBelowProse() {
     let prose = (1...6).map { "Reader number \($0) opens the window and watches the text rearrange itself around the new size." }
     let debris = (1...4).map { "\u{2022} Item \($0) of the list, 19\(60 + $0)" }

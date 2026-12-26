@@ -397,7 +397,10 @@ final class FoldView: NSView {
       NSAttributedString(string: $0, attributes: Chrome.attributes(color: palette.chrome).merging([.paragraphStyle: center]) { $1 })
     }
     let options: NSString.DrawingOptions = [.usesLineFragmentOrigin, .usesFontLeading]
-    let chromeHeight = chromeText.map { ceil($0.boundingRect(with: NSSize(width: area.width, height: .greatestFiniteMagnitude), options: options).height) } ?? 0
+    let measure = min(area.width, 460)
+    let chromeHeight = chromeText.map { text -> CGFloat in
+      ceil(text.boundingRect(with: NSSize(width: Self.balancedWidth(of: text, within: measure), height: .greatestFiniteMagnitude), options: options).height)
+    } ?? 0
     let gap: CGFloat = chromeText == nil ? 0 : 14
     var size = min(FoldLayoutMetrics.maxDisplaySize - 12, max(18, area.width / 9))
     var title = NSAttributedString()
@@ -416,7 +419,26 @@ final class FoldView: NSView {
     let total = min(area.height, titleHeight + gap + chromeHeight)
     let top = area.minY + max(0, (area.height - total) / 2) - (chromeText == nil ? 0 : 6)
     title.draw(with: NSRect(x: area.minX, y: top, width: area.width, height: titleHeight), options: options)
-    chromeText?.draw(with: NSRect(x: area.minX, y: top + titleHeight + gap, width: area.width, height: chromeHeight), options: options)
+    if let chromeText {
+      let width = Self.balancedWidth(of: chromeText, within: measure)
+      chromeText.draw(with: NSRect(x: area.midX - width / 2, y: top + titleHeight + gap, width: width, height: chromeHeight), options: options)
+    }
+  }
+
+  /// The narrowest width that keeps the line count, so a wrapped line does not leave an orphan.
+  static func balancedWidth(of text: NSAttributedString, within limit: CGFloat) -> CGFloat {
+    let options: NSString.DrawingOptions = [.usesLineFragmentOrigin, .usesFontLeading]
+    func height(_ width: CGFloat) -> CGFloat {
+      ceil(text.boundingRect(with: NSSize(width: width, height: .greatestFiniteMagnitude), options: options).height)
+    }
+    let target = height(limit)
+    var low = limit / 2, high = limit
+    guard height(low) > target else { return limit }
+    while high - low > 4 {
+      let mid = (low + high) / 2
+      if height(mid) > target { low = mid } else { high = mid }
+    }
+    return ceil(high)
   }
 
   func footerText(for layout: FoldLayoutResult) -> String {

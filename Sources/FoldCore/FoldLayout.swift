@@ -384,13 +384,32 @@ public final class FoldLayoutEngine {
       let setter = CTFramesetterCreateWithAttributedString(composition.text as CFAttributedString)
       for column in geometry.columns {
         let path = CGPath(rect: CGRect(x: 0, y: 0, width: column.width, height: column.height), transform: nil)
-        let frame = CTFramesetterCreateFrame(setter, CFRange(location: consumed, length: 0), path, nil)
+        var frame = CTFramesetterCreateFrame(setter, CFRange(location: consumed, length: 0), path, nil)
+        let natural = consumed + CTFrameGetVisibleStringRange(frame).length
+        let kept = Self.endKeepingHeadingsWithTheirText(composition.text, from: consumed, to: natural, kit: kit)
+        if kept < natural {
+          frame = CTFramesetterCreateFrame(setter, CFRange(location: consumed, length: kept - consumed), path, nil)
+        }
         frames.append(frame)
         consumed += CTFrameGetVisibleStringRange(frame).length
         if consumed >= length { break }
       }
     }
     return Attempt(composition: composition, frames: frames, consumed: consumed, geometry: geometry, kit: kit, fits: consumed >= length)
+  }
+
+  /// A heading left at the foot of a column, with its text at the head of the next, moves over with it.
+  private static func endKeepingHeadingsWithTheirText(_ text: NSAttributedString, from start: Int, to end: Int, kit: Kit) -> Int {
+    guard end < text.length, end > start, let headingFont = kit.headingAttributes[.font] as? NSFont else { return end }
+    let string = text.string as NSString
+    var cut = end
+    while cut > start {
+      let paragraph = string.paragraphRange(for: NSRange(location: cut - 1, length: 0))
+      guard paragraph.location > start,
+            (text.attribute(.font, at: paragraph.location, effectiveRange: nil) as? NSFont) == headingFont else { break }
+      cut = paragraph.location
+    }
+    return cut
   }
 
   private func estimate(geometry: Geometry, size: CGFloat) -> Int {

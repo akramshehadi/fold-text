@@ -160,8 +160,19 @@ public enum Ranker {
   static func proseWeakness(_ texts: [String], language: NLLanguage?, checkVerbs: Bool) -> [Bool] {
     let verbs = checkVerbs ? VerbFinder(language: language) : nil
     return texts.map { text in
-      text.wordCount < 5 || looksLikeListEntry(text) || (verbs.map { !$0.hasVerb(text) } ?? false)
+      text.wordCount < 5 || looksLikeListEntry(text) || looksUnfinished(text)
+        || (verbs.map { !$0.hasVerb(text) } ?? false)
     }
+  }
+
+  /// A lead-in that ends in a colon promises something the fold would hide, and a piece that starts in lower
+  /// case and never reaches a full stop is the tail of a list. Neither stands alone.
+  static func looksUnfinished(_ text: String) -> Bool {
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard let first = trimmed.first, let last = trimmed.last else { return false }
+    if last == ":" { return true }
+    let closers: Set<Character> = [".", "!", "?", "\u{2026}", "\"", "\u{201D}", "'", "\u{2019}", "\u{3002}"]
+    return first.isLowercase && !closers.contains(last)
   }
 
   static func looksLikeListEntry(_ text: String) -> Bool {

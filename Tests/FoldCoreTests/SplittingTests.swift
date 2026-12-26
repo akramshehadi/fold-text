@@ -20,6 +20,17 @@ final class SplittingTests: XCTestCase {
     XCTAssertTrue(result[0].hasSuffix("last week."))
   }
 
+  func testAFullStopInsideBracketsDoesNotEndTheSentence() {
+    let result = texts("He taught at Vassar College (lecturer in sociology; c. 1964. to 1966) and later at Swarthmore. The second sentence stands alone here.")
+    XCTAssertEqual(result.count, 2)
+    XCTAssertTrue(result[0].hasSuffix("at Swarthmore."))
+  }
+
+  func testAStrayBracketDoesNotSwallowTheParagraph() {
+    let result = texts("This one opens (a bracket and never closes it. A second sentence follows here. A third sentence follows that. A fourth sentence ends the run. A fifth is still its own.")
+    XCTAssertGreaterThanOrEqual(result.count, 3)
+  }
+
   func testInitialsDoNotSplit() {
     let result = texts("He met J. R. Doe in the capital yesterday. The meeting went well for everyone involved.")
     XCTAssertEqual(result.count, 2)
