@@ -19,7 +19,7 @@ final class WindowSpring {
   func animate(to frame: NSRect) {
     guard let window else { return }
     target = frame
-    if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || !window.isVisible {
+    if Motion.isReduced || !window.isVisible {
       cancel()
       set(frame)
       return

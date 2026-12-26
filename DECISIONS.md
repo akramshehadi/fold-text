@@ -61,3 +61,11 @@ The honest answer after five rounds. The core idea holds up. Resizing a window a
 What stays ordinary. The ranking is extractive, so the gist is made of the author's sentences and reads a little abrupt when a kept sentence leans on a dropped one. The anaphora rule and the fold marks soften that and do not remove it. A generative model would read smoother and would cost the property that every visible word is the author's. That trade was made on purpose and is recorded here so the next person does not undo it by accident.
 
 Known cosmetic limits left in. A heading directly above a sub-heading shows both. A heading can sit at a column foot with a single line of its text under it.
+
+## Hand-test fixes (2026-12-25)
+
+- Selection lives on the laid-out page, not on the document. A resize or a page turn drops it, because the characters under it change. Offsets come from the same composed string CoreText drew, so a hit test and a highlight cannot disagree.
+- In the folded view a scroll does not unfold anything. The window size stays the only control for detail, and the footer says so. Scrolling to unfold was considered and left out because a stray scroll would change the text under the reader.
+- Vertical scrolling turns pages as well as sideways swipes. A reader who meets a long text scrolls down first.
+- Reduce Motion stays quiet. It removes the spring, the fade and the crossfade and adds nothing in their place.
+

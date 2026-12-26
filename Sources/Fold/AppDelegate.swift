@@ -30,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     MainMenu.editMenu(of: main)?.delegate = self
     NSApp.mainMenu = main
     NSApp.servicesProvider = self
+    if options.reduceMotion { Motion.override = true }
     if options.isAutomated { NSApp.setActivationPolicy(.accessory) }
   }
 
@@ -49,6 +50,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     Preferences.shared.attach(defaults)
     openInitialWindows()
     NSApp.activate()
+    // macOS lists a new app's services at login; this makes it look again now.
+    NSUpdateDynamicServices()
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.pruneEditMenu() }
   }
 

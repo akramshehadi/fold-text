@@ -141,6 +141,8 @@
 			<string>foldSelection</string>
 			<key>NSPortName</key>
 			<string>Fold</string>
+			<key>NSRequiredContext</key>
+			<dict/>
 			<key>NSSendTypes</key>
 			<array>
 				<string>public.utf8-plain-text</string>

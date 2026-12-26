@@ -47,6 +47,7 @@ final class FoldView: NSView {
   private var pagination: Pagination?
   private var paginationKey: PaginationKey?
   private var transition: PageTransition?
+  var isCrossfading: Bool { transition != nil }
   var swipe = SwipeAccumulator()
   var performHaptic: (NSHapticFeedbackManager.FeedbackPattern) -> Void = {
     NSHapticFeedbackManager.defaultPerformer.perform($0, performanceTime: .now)
@@ -54,6 +55,7 @@ final class FoldView: NSView {
 
   var hoverMark: Int? { didSet { if hoverMark != oldValue { needsDisplay = true } } }
   var focusedMark: Int? { didSet { if focusedMark != oldValue { needsDisplay = true } } }
+  var selection: TextSelection? { didSet { if selection != oldValue { needsDisplay = true } } }
   var isDropTargeted = false { didSet { if isDropTargeted != oldValue { needsDisplay = true } } }
   private(set) var flashText: String?
   private var flashTimer: Timer?
@@ -99,6 +101,15 @@ final class FoldView: NSView {
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
     if window == nil { stopFading() } else { startFadingIfNeeded() }
+    let center = NotificationCenter.default
+    for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
+      center.removeObserver(self, name: name, object: nil)
+      if let window { center.addObserver(self, selector: #selector(keyStateChanged(_:)), name: name, object: window) }
+    }
+  }
+
+  @objc private func keyStateChanged(_ note: Notification) {
+    if selection != nil { needsDisplay = true }
   }
 
   func contentChanged() {
@@ -149,6 +160,7 @@ final class FoldView: NSView {
       lastLayoutMs = Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000
       layoutKey = key
       layout = result
+      selection = nil
       trackVisibility(result, isContinuation: false)
       if let focus = focusedMark, focus >= result.marks.count { focusedMark = nil }
       if let hover = hoverMark, hover >= result.marks.count { hoverMark = nil }
@@ -163,6 +175,7 @@ final class FoldView: NSView {
     let sizeChanged = layoutKey?.size != key.size
     layoutKey = key
     layout = result
+    selection = nil
     trackVisibility(result, isContinuation: continuesDocument && !wasPaged)
     if sameDocument, let previousK, previousK != result.k, sizeChanged {
       kDidChange(to: result.k, total: fold.count)
@@ -228,7 +241,7 @@ final class FoldView: NSView {
     let now = clock()
     if let running = self.transition, !running.isFinished(at: now) {
       transition = PageTransition(outgoing: nil, start: now - PageTransition.duration / 2)
-    } else if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+    } else if Motion.isReduced {
       transition = nil
     } else {
       transition = PageTransition(outgoing: outgoing, start: now)
@@ -253,7 +266,7 @@ final class FoldView: NSView {
     let stamp = clock()
     departed = departed.filter { stamp - $0.value < FoldView.returnGrace }
     for index in previousVisible.subtracting(now) { departed[index] = stamp }
-    guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+    guard !Motion.isReduced else { return }
     for index in now.subtracting(previousVisible) where departed[index] == nil { fresh[index] = stamp }
     startFadingIfNeeded()
   }
@@ -335,6 +348,7 @@ final class FoldView: NSView {
         if frame.showsOutgoing, let outgoing = running.outgoing { shown = outgoing }
         alpha = frame.alpha
       }
+      if transition == nil { drawSelection(layout) }
       drawText(shown, in: context, palette: palette, alpha: alpha)
       drawFooter(layout, palette: palette)
     }
@@ -344,6 +358,20 @@ final class FoldView: NSView {
       path.lineWidth = 1.5
       path.stroke()
     }
+  }
+
+  /// The author's words under the selection, or nil when nothing is selected.
+  var selectedText: String? {
+    guard let selection, !selection.isEmpty, let layout else { return nil }
+    let text = layout.selectedText(selection.range)
+    return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text
+  }
+
+  private func drawSelection(_ layout: FoldLayoutResult) {
+    guard let selection, !selection.isEmpty else { return }
+    let isKey = window?.isKeyWindow ?? false
+    (isKey ? NSColor.selectedTextBackgroundColor : NSColor.unemphasizedSelectedTextBackgroundColor).setFill()
+    for rect in layout.selectionRects(for: selection.range) { rect.fill() }
   }
 
   private func drawText(_ layout: FoldLayoutResult, in context: CGContext, palette: Palette, alpha: CGFloat) {

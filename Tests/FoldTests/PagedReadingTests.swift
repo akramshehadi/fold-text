@@ -87,10 +87,23 @@ final class PagedReadingTests: XCTestCase {
     XCTAssertEqual(turns, [.next, .previous], "the next gesture turns again, the other way")
   }
 
-  func testVerticalScrollingDoesNotTurnPages() {
+  func testScrollingDownTurnsOnePagePerGesture() {
+    var swipe = SwipeAccumulator()
+    var turns: [PageTurn] = []
+    _ = swipe.feed(deltaX: 0, deltaY: 0, phase: .began, momentum: [])
+    for _ in 0..<20 {
+      if let turn = swipe.feed(deltaX: -4, deltaY: -30, phase: .changed, momentum: []) { turns.append(turn) }
+    }
+    XCTAssertEqual(turns, [.next])
+    _ = swipe.feed(deltaX: 0, deltaY: 0, phase: .ended, momentum: [])
+    _ = swipe.feed(deltaX: 0, deltaY: 0, phase: .began, momentum: [])
+    XCTAssertEqual(swipe.feed(deltaX: 2, deltaY: 50, phase: .changed, momentum: []), .previous)
+  }
+
+  func testADiagonalDragTurnsNothing() {
     var swipe = SwipeAccumulator()
     for _ in 0..<20 {
-      XCTAssertNil(swipe.feed(deltaX: -4, deltaY: -30, phase: .changed, momentum: []))
+      XCTAssertNil(swipe.feed(deltaX: -30, deltaY: -30, phase: .changed, momentum: []))
     }
   }
 
@@ -173,7 +186,7 @@ final class PagedReadingTests: XCTestCase {
   }
 
   func testPageTurnsAreNotFreshAndShowNoVermilion() throws {
-    try XCTSkipIf(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, "Reduce Motion is on")
+    try XCTSkipIf(Motion.isReduced, "Reduce Motion is on")
     let (view, _, _) = makeView()
     view.enterPaging()
     _ = view.currentLayout()

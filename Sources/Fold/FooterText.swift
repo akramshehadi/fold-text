@@ -25,6 +25,11 @@ enum FooterText {
     return percent == 0 ? "reading\u{2026}" : "reading \(percent)%"
   }
 
+  /// Shown when a two-finger swipe arrives and there are no pages to turn.
+  static func noPages(everythingShown: Bool) -> String {
+    everythingShown ? "everything fits \u{00B7} no pages to turn" : "nothing to scroll \u{00B7} widen the window to unfold"
+  }
+
   static func folded(_ count: Int) -> String {
     "\(count) \(count == 1 ? "sentence" : "sentences") folded here \u{00B7} click to unfold"
   }

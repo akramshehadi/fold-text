@@ -60,6 +60,7 @@ targets:
               default: Fold Selection
             NSMessage: foldSelection
             NSPortName: Fold
+            NSRequiredContext: {}
             NSSendTypes:
               - public.utf8-plain-text
               - NSStringPboardType

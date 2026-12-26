@@ -61,7 +61,7 @@ struct PageTransition {
   }
 }
 
-/// Turns a two-finger horizontal swipe into at most one page turn per gesture; momentum is ignored.
+/// Turns a two-finger swipe or scroll, along either axis, into at most one page turn per gesture; momentum is ignored.
 struct SwipeAccumulator {
   static let threshold: CGFloat = 36
 
@@ -69,7 +69,7 @@ struct SwipeAccumulator {
   private var y: CGFloat = 0
   private var spent = false
 
-  /// `deltaX` is positive when the fingers move right.
+  /// `deltaX` is positive when the fingers move right; `deltaY` is negative when the reader scrolls on through the text.
   mutating func feed(deltaX: CGFloat, deltaY: CGFloat, phase: NSEvent.Phase, momentum: NSEvent.Phase) -> PageTurn? {
     guard momentum.isEmpty else { return nil }
     let continuous = !phase.isEmpty
@@ -79,6 +79,10 @@ struct SwipeAccumulator {
     var turn: PageTurn?
     if !spent, abs(x) >= SwipeAccumulator.threshold, abs(x) > abs(y) * 1.5 {
       turn = x < 0 ? .next : .previous
+    } else if !spent, abs(y) >= SwipeAccumulator.threshold, abs(y) > abs(x) * 1.5 {
+      turn = y < 0 ? .next : .previous
+    }
+    if turn != nil {
       if continuous { spent = true } else { reset() }
     }
     if phase.contains(.ended) || phase.contains(.cancelled) { reset() }

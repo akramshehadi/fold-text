@@ -91,6 +91,7 @@ enum MainMenu {
     menu.addItem(item("Copy", #selector(ReaderWindowController.copy(_:)), "c"))
     menu.addItem(item("Copy Everything", #selector(ReaderWindowController.copyEverything(_:)), "c", [.command, .shift]))
     menu.addItem(item("Paste", #selector(ReaderWindowController.paste(_:)), "v"))
+    menu.addItem(item("Select All", #selector(NSResponder.selectAll(_:)), "a"))
     return menu
   }
 

@@ -15,6 +15,7 @@ struct LaunchOptions {
   var count = 30
   var dump: Int?
   var page: Int?
+  var reduceMotion = false
 
   var isAutomated: Bool { snapshot != nil || framesDirectory != nil || dump != nil }
 
@@ -46,6 +47,7 @@ struct LaunchOptions {
         default: break
         }
       case "--reset": reset = true
+      case "--reduce-motion": reduceMotion = true
       case "--snapshot": snapshot = url(value())
       case "--fresh": fresh = true
       case "--frames": framesDirectory = url(value())

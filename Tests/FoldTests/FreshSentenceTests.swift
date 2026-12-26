@@ -20,7 +20,7 @@ final class FreshSentenceTests: XCTestCase {
   }
 
   func testSentencesThatReplaceTheLeadRankingFadeInAsFresh() throws {
-    try XCTSkipIf(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, "Reduce Motion is on")
+    try XCTSkipIf(Motion.isReduced, "Reduce Motion is on")
     let gate = DispatchSemaphore(value: 0)
     let reversed = Ranking(order: Array((0..<document.sentences.count).reversed()))
     let model = ReaderModel { _, _ in
@@ -43,7 +43,7 @@ final class FreshSentenceTests: XCTestCase {
   }
 
   func testSentencesThatStayAreNotMarkedFresh() throws {
-    try XCTSkipIf(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, "Reduce Motion is on")
+    try XCTSkipIf(Motion.isReduced, "Reduce Motion is on")
     let model = ReaderModel { doc, _ in Ranker.leadRanking(doc) }
     let view = makeView(model: model)
     model.show(document, title: nil, source: .text)
@@ -54,7 +54,7 @@ final class FreshSentenceTests: XCTestCase {
   }
 
   func testOpeningAnotherDocumentDoesNotMarkItFresh() throws {
-    try XCTSkipIf(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, "Reduce Motion is on")
+    try XCTSkipIf(Motion.isReduced, "Reduce Motion is on")
     let model = ReaderModel { document, _ in Ranker.leadRanking(document) }
     let view = makeView(model: model)
     model.show(document, title: nil, source: .text)
@@ -81,7 +81,7 @@ final class FreshSentenceTests: XCTestCase {
   }
 
   func testSentencesThatLeaveAndComeStraightBackAreNotFresh() throws {
-    try XCTSkipIf(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, "Reduce Motion is on")
+    try XCTSkipIf(Motion.isReduced, "Reduce Motion is on")
     var time: CFTimeInterval = 5
     let view = try settledView { time }
     view.setFrameSize(small)
@@ -93,7 +93,7 @@ final class FreshSentenceTests: XCTestCase {
   }
 
   func testSentencesThatComeBackLaterAreFresh() throws {
-    try XCTSkipIf(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, "Reduce Motion is on")
+    try XCTSkipIf(Motion.isReduced, "Reduce Motion is on")
     var time: CFTimeInterval = 5
     let view = try settledView { time }
     view.setFrameSize(small)

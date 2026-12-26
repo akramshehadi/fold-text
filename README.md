@@ -19,10 +19,11 @@ More screenshots of the running app are in [screenshots/](screenshots/). The ico
 | --- | --- |
 | ⌘] and ⌘[ | Unfold a step, fold a step |
 | ⌘1, ⌘2, ⌘3 | One sentence, the gist, everything |
-| Space, arrows | Turn pages when a text is too long for the screen at full detail |
+| Space, arrows, swipe or scroll | Turn pages when a text is too long for the screen at full detail |
 | ⌥⌘[ | Fold every unfolded spot back |
 | ⌘Z | Undo an unfold |
-| ⌘C, ⇧⌘C | Copy what is visible, copy everything |
+| Drag, double-click, ⌘A | Select text. Escape clears the selection |
+| ⌘C, ⇧⌘C | Copy the selection or, with none, what is visible. Copy everything |
 | ⇧⌘E | Export the visible text |
 | ⌘+, ⌘−, ⌘0 | Text size |
 | ⌃⌘F | Full screen |
@@ -71,12 +72,12 @@ These are from [NEEDS_HUMAN.md](NEEDS_HUMAN.md), which says how to check each on
 
 - Dragging the window corner by hand. Resizing was tested through commands, launch options and rendered frame sequences.
 - Trackpad ticks on resize.
-- Two-finger swipe to turn pages.
-- Paste and Copy, to avoid overwriting the clipboard.
+- Two-finger swipe on a real trackpad. Synthetic scroll events turn pages in tests and in the live app.
+- Paste and Copy, to avoid overwriting the clipboard. This includes copying a selection.
 - Drag and drop of files and links.
 - Saving an export to a file.
-- VoiceOver and Reduce Motion, which are system settings.
-- The Services menu item.
+- VoiceOver and the Reduce Motion system setting. The `--reduce-motion` launch option was seen live.
+- The Services > Fold Selection entry inside another app's menu. The service is registered and works when called from another process.
 - Sleep and wake.
 - Moving a window between two displays by hand.
 - Leaving full screen.

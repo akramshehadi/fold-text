@@ -326,6 +326,12 @@ final class ReaderWindowController: NSWindowController, NSWindowDelegate, NSMenu
 
   @objc func copy(_ sender: Any?) {
     guard let document = model.document, let layout = foldView.currentLayout() else { return }
+    if let selected = foldView.selectedText {
+      NSPasteboard.general.clearContents()
+      NSPasteboard.general.setString(selected, forType: .string)
+      foldView.flash("copied the selection")
+      return
+    }
     write(FoldText.plain(document.sentences, indices: layout.visible), count: layout.visible.count)
   }
 

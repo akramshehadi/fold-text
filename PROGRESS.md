@@ -89,3 +89,16 @@ Next: DELIVER. Clean checkout build, final live pass on that build, screenshots/
 ## Update, DELIVER
 
 Done: Release build from a clean clone with no compiler warnings, final live pass on that build, `screenshots/` (12 renders, one live window capture, the icon), `dist/Fold.app` (not in git), README.md. All phases complete.
+
+## Update, hand-test fixes (2026-12-25)
+
+A person tried the NEEDS_HUMAN.md checks and reported four defects. All four are fixed as issues 33 to 36.
+
+Done: scrolling and swiping turn pages and explain themselves when there are none, text selection with copy and Services support, a single Reduce Motion switch with a `--reduce-motion` launch option, the Services entry registered and switched on by default. 234 tests pass. `dist/Fold.app` rebuilt from the Release configuration.
+
+Seen live: selection highlight, both no-pages hints, page turns by scrolling, the Reduce Motion difference, the service opening a window when called from another process.
+
+Known gaps: no real trackpad was used, ⌘C on a selection was not pressed live, and the Services entry was not seen inside another app's menu.
+
+Next: nothing planned.
+

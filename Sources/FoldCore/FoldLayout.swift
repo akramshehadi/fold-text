@@ -115,6 +115,8 @@ public struct FoldLayoutLine {
   public let descent: CGFloat
   public let width: CGFloat
   public let line: CTLine
+  /// Added to the line's own string indices to reach `FoldLayoutResult.text`.
+  public var stringOffset = 0
 
   public var rect: CGRect { CGRect(x: origin.x, y: origin.y - ascent, width: width, height: ascent + descent) }
 }
@@ -144,6 +146,10 @@ public struct FoldLayoutResult {
   public var lines: [FoldLayoutLine]
   public var marks: [FoldLayoutMark]
   public var sentences: [FoldLayoutSentence]
+  /// The composed page text the lines index into, fold marks included.
+  public var text = ""
+  /// Where the fold marks sit in `text`; they are not the author's words.
+  public var markRanges: [NSRange] = []
 
   public var columnCount: Int { Set(lines.map(\.column)).count }
 
@@ -666,7 +672,7 @@ public final class FoldLayoutEngine {
         var descent: CGFloat = 0
         var leading: CGFloat = 0
         let width = CGFloat(CTLineGetTypographicBounds(cut, &ascent, &descent, &leading) - CTLineGetTrailingWhitespaceWidth(cut))
-        lines[lines.count - 1] = FoldLayoutLine(column: last.column, origin: last.origin, ascent: ascent, descent: descent, width: width, line: cut)
+        lines[lines.count - 1] = FoldLayoutLine(column: last.column, origin: last.origin, ascent: ascent, descent: descent, width: width, line: cut, stringOffset: start)
       }
       if let firstLine = lines.first { sentenceRects.append(FoldLayoutSentence(index: first.index, rect: firstLine.rect)) }
     } else if !lines.isEmpty {
@@ -712,6 +718,8 @@ public final class FoldLayoutEngine {
     return FoldLayoutResult(
       k: composition.visible.count, visible: composition.visible, hiddenRuns: composition.runs,
       fontSize: fontSize, isDisplay: display, truncated: truncated, textArea: a.geometry.textArea,
-      insets: a.geometry.insets, columnRects: a.geometry.columns, lines: lines, marks: marks, sentences: sentenceRects)
+      insets: a.geometry.insets, columnRects: a.geometry.columns, lines: lines, marks: marks, sentences: sentenceRects,
+      text: composition.text.string,
+      markRanges: composition.marks.map { $0.dot == $0.range.location ? NSRange(location: $0.range.location, length: $0.range.length + 1) : $0.range })
   }
 }

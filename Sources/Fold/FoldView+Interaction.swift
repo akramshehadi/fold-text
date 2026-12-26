@@ -18,28 +18,78 @@ extension FoldView {
     addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self, userInfo: nil))
   }
 
-  override func resetCursorRects() {
-    super.resetCursorRects()
-    for mark in layout?.marks ?? [] { addCursorRect(markHitRect(mark), cursor: .pointingHand) }
+  private func isOverText(_ point: NSPoint) -> Bool {
+    guard case .reading = model.state, let layout else { return false }
+    return layout.lines.contains { $0.rect.insetBy(dx: -6, dy: -4).contains(point) }
+  }
+
+  private func updateCursor(at point: NSPoint) {
+    if markIndex(at: point) != nil {
+      NSCursor.pointingHand.set()
+    } else if isOverText(point) {
+      NSCursor.iBeam.set()
+    } else {
+      NSCursor.arrow.set()
+    }
   }
 
   override func mouseMoved(with event: NSEvent) {
-    hoverMark = markIndex(at: convert(event.locationInWindow, from: nil))
+    let point = convert(event.locationInWindow, from: nil)
+    hoverMark = markIndex(at: point)
+    updateCursor(at: point)
+  }
+
+  override func cursorUpdate(with event: NSEvent) {
+    updateCursor(at: convert(event.locationInWindow, from: nil))
   }
 
   override func mouseExited(with event: NSEvent) {
     hoverMark = nil
+    NSCursor.arrow.set()
   }
 
   override func mouseDown(with event: NSEvent) {
     window?.makeFirstResponder(self)
-    if let index = markIndex(at: convert(event.locationInWindow, from: nil)), let mark = layout?.marks[index] {
+    let point = convert(event.locationInWindow, from: nil)
+    if let index = markIndex(at: point), let mark = layout?.marks[index] {
       hoverMark = nil
       delegate?.foldView(self, unfold: mark.run)
-    } else {
-      focusedMark = nil
-      super.mouseDown(with: event)
+      return
     }
+    focusedMark = nil
+    guard case .reading = model.state, let layout, let index = layout.characterIndex(at: point) else {
+      selection = nil
+      super.mouseDown(with: event)
+      return
+    }
+    if event.clickCount >= 3 {
+      selection = layout.paragraphRange(at: index).map(TextSelection.init)
+    } else if event.clickCount == 2 {
+      selection = layout.wordRange(at: index).map(TextSelection.init)
+    } else if event.modifierFlags.contains(.shift), let anchor = selection?.anchor {
+      selection = TextSelection(anchor: anchor, head: index)
+    } else {
+      selection = TextSelection(anchor: index, head: index)
+    }
+  }
+
+  override func mouseDragged(with event: NSEvent) {
+    guard let anchor = selection?.anchor, let index = layout?.characterIndex(at: convert(event.locationInWindow, from: nil)) else { return }
+    selection = TextSelection(anchor: anchor, head: index)
+  }
+
+  override func mouseUp(with event: NSEvent) {
+    if selection?.isEmpty == true { selection = nil }
+  }
+
+  override func selectAll(_ sender: Any?) {
+    guard case .reading = model.state, let layout = currentLayout() else { return }
+    selection = TextSelection(layout.wholeTextRange)
+  }
+
+  override func validRequestor(forSendType sendType: NSPasteboard.PasteboardType?, returnType: NSPasteboard.PasteboardType?) -> Any? {
+    if returnType == nil, sendType == .string, selectedText != nil { return self }
+    return super.validRequestor(forSendType: sendType, returnType: returnType)
   }
 
   override func keyDown(with event: NSEvent) {
@@ -64,21 +114,26 @@ extension FoldView {
         super.keyDown(with: event)
       }
     case 53:
-      if focusedMark != nil { focusedMark = nil } else { super.keyDown(with: event) }
+      if focusedMark != nil { focusedMark = nil } else if selection != nil { selection = nil } else { super.keyDown(with: event) }
     default:
       super.keyDown(with: event)
     }
   }
 
   override func scrollWheel(with event: NSEvent) {
-    guard mode.isPaged else {
+    guard case .reading = model.state else {
       super.scrollWheel(with: event)
       return
     }
     let dx = event.isDirectionInvertedFromDevice ? event.scrollingDeltaX : -event.scrollingDeltaX
-    let dy = event.isDirectionInvertedFromDevice ? event.scrollingDeltaY : -event.scrollingDeltaY
-    if let turn = swipe.feed(deltaX: dx, deltaY: dy, phase: event.phase, momentum: event.momentumPhase) {
+    let dy = event.scrollingDeltaY
+    guard let turn = swipe.feed(deltaX: dx, deltaY: dy, phase: event.phase, momentum: event.momentumPhase) else { return }
+    if mode.isPaged {
       turnPage(turn)
+    } else if let layout = currentLayout() {
+      // A swipe with no pages to turn says why, instead of looking broken.
+      flash(FooterText.noPages(everythingShown: layout.k >= (model.document?.sentences.count ?? 0)))
+      if Preferences.shared.haptics { performHaptic(.generic) }
     }
   }
 
@@ -117,4 +172,12 @@ extension FoldView {
 
 extension Array {
   subscript(safe index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
+}
+
+extension FoldView: NSServicesMenuRequestor {
+  func writeSelection(to pasteboard: NSPasteboard, types: [NSPasteboard.PasteboardType]) -> Bool {
+    guard types.contains(.string), let text = selectedText else { return false }
+    pasteboard.clearContents()
+    return pasteboard.setString(text, forType: .string)
+  }
 }
