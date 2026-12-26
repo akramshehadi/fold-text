@@ -1,0 +1,137 @@
+name: Fold
+options:
+  bundleIdPrefix: lab.mia
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    DEVELOPMENT_TEAM: ""
+    ENABLE_HARDENED_RUNTIME: NO
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  FoldCore:
+    type: library.static
+    platform: macOS
+    sources:
+      - Sources/FoldCore
+    settings:
+      base:
+        PRODUCT_NAME: FoldCore
+        PRODUCT_MODULE_NAME: FoldCore
+        DEFINES_MODULE: YES
+        SKIP_INSTALL: YES
+        SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+        GCC_TREAT_WARNINGS_AS_ERRORS: YES
+      configs:
+        Debug:
+          SWIFT_OPTIMIZATION_LEVEL: -O
+  Fold:
+    type: application
+    platform: macOS
+    sources:
+      - Sources/Fold
+      - Resources
+    dependencies:
+      - target: FoldCore
+    info:
+      path: Config/Fold-Info.plist
+      properties:
+        CFBundleDisplayName: Fold
+        CFBundleName: Fold
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleIconName: AppIcon
+        LSApplicationCategoryType: public.app-category.productivity
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        NSHumanReadableCopyright: "Copyright © 2026 Mia AI Lab. All rights reserved."
+        NSPrincipalClass: NSApplication
+        NSSupportsAutomaticTermination: true
+        NSSupportsSuddenTermination: true
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Plain Text
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.plain-text]
+          - CFBundleTypeName: Rich Text
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.rtf]
+          - CFBundleTypeName: Rich Text with Attachments
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [com.apple.rtfd]
+          - CFBundleTypeName: Markdown
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [net.daringfireball.markdown]
+          - CFBundleTypeName: HTML
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.html]
+          - CFBundleTypeName: PDF
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [com.adobe.pdf]
+          - CFBundleTypeName: Word Document
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [org.openxmlformats.wordprocessingml.document]
+          - CFBundleTypeName: Web Archive
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [com.apple.webarchive]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: lab.mia.fold
+        PRODUCT_NAME: Fold
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        COMBINE_HIDPI_IMAGES: YES
+        GENERATE_INFOPLIST_FILE: NO
+  FoldCoreTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: Tests/FoldCoreTests
+        excludes:
+          - Fixtures
+      - path: Tests/FoldCoreTests/Fixtures
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - target: FoldCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: lab.mia.fold.core-tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: ""
+        BUNDLE_LOADER: ""
+schemes:
+  Fold:
+    build:
+      targets:
+        FoldCore: all
+        Fold: all
+        FoldCoreTests: [test]
+    run:
+      config: Debug
+      executable: Fold
+    test:
+      config: Debug
+      targets:
+        - FoldCoreTests
+    profile:
+      config: Release
+      executable: Fold
+    analyze:
+      config: Debug
+    archive:
+      config: Release
