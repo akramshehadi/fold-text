@@ -44,5 +44,7 @@ Phase 2: DESIGN.md brief, three rendered visual directions, pick one, icon.
 - DESIGN.md written. Icon drawn by design/icon/icon.swift into design/icon/out.
 
 ## Phase 3: in progress
-- Subagent is building Sources/FoldCore, tests and project.yml.
-- Next: verify the core myself, then build the app UI on top (window, fold view, menus, states), signature moment first.
+- Done: FoldCore (split, rank, fold, import), 58 tests passing on my own run, project.yml and Fold.xcodeproj, icon in the asset catalog. Commit 8c78656.
+- Running: a subagent is building the interface in Sources/Fold plus FoldLayout and its tests. It adds launch arguments --snapshot and --frames for headless checks.
+- Next: review its diff, run the tests, launch the real app through computer-use, then Phase 4 rounds. Test documents are in testdata/.
+- Build: CLANG_MODULE_CACHE_PATH=$PWD/build/mc xcodebuild -project Fold.xcodeproj -scheme Fold -derivedDataPath build/DerivedData build (unsandboxed).

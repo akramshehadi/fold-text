@@ -55,6 +55,16 @@ targets:
         NSPrincipalClass: NSApplication
         NSSupportsAutomaticTermination: true
         NSSupportsSuddenTermination: true
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+        NSServices:
+          - NSMenuItem:
+              default: Fold Selection
+            NSMessage: foldSelection
+            NSPortName: Fold
+            NSSendTypes:
+              - public.utf8-plain-text
+              - NSStringPboardType
         CFBundleDocumentTypes:
           - CFBundleTypeName: Plain Text
             CFBundleTypeRole: Viewer
