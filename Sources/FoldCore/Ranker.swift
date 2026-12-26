@@ -12,6 +12,9 @@ public struct Ranking: Equatable, Sendable {
 public enum Ranker {
   static let denseLimit = 800
   static let window = 60
+  /// Above this many sentences the on-device sentence model costs about a millisecond per sentence even spread over
+  /// every core, so very long texts are ranked with the lexical embedder instead and finish in well under a second.
+  static let semanticLimit = 2000
 
   private static let dependents: Set<String> = [
     "this", "that", "these", "those", "it", "he", "she", "they", "his", "her", "their", "its", "however", "but",
@@ -60,7 +63,7 @@ public enum Ranker {
     report(0.001)
 
     let texts = content.map(\.text)
-    let embedded = embedder.vectors(for: texts, progress: { report(0.3 * $0) })
+    let embedded = m > semanticLimit ? nil : embedder.vectors(for: texts, progress: { report(0.3 * $0) })
     let unit = normalizedVectors(embedded, count: m) ?? normalizedVectors(LexicalEmbedder().vectors(for: texts), count: m)
     guard let unit else { return Ranking(order: weaveHeadings(into: content.map(\.index), sentences: sentences)) }
     report(0.3)

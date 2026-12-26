@@ -123,15 +123,43 @@ final class ImporterTests: XCTestCase {
     }
   }
 
-  func testBinaryFileIsUnsupported() throws {
+  func testBinaryFileIsNotText() throws {
     let url = try tempFile("blob.bin", contents: Data([0, 1, 2, 0, 255, 0, 9, 0]))
     XCTAssertThrowsError(try TextImporter.load(url: url)) { error in
-      guard case ImportError.unsupported = error else { return XCTFail("wrong error \(error)") }
+      guard case ImportError.notText = error else { return XCTFail("wrong error \(error)") }
     }
   }
 
+  func testBinaryDataNamedTxtGivesTruthfulMessage() throws {
+    XCTAssertThrowsError(try TextImporter.load(url: Fixtures.url("binary.txt"))) { error in
+      guard case ImportError.notText = error else { return XCTFail("wrong error \(error)") }
+      let message = (error as? LocalizedError)?.errorDescription
+      XCTAssertEqual(message, "This file doesn't contain readable text.")
+      XCTAssertFalse(message?.contains("can't open") ?? true)
+    }
+  }
+
+  func testControlCodeHeavyFileWithoutNULsIsNotText() throws {
+    let url = try tempFile("noise.txt", contents: Data((0..<2000).map { UInt8($0 % 7 + 1) }))
+    XCTAssertThrowsError(try TextImporter.load(url: url)) { error in
+      guard case ImportError.notText = error else { return XCTFail("wrong error \(error)") }
+    }
+  }
+
+  func testUTF16TextWithByteOrderMarkStillLoads() throws {
+    var data = Data([0xFF, 0xFE])
+    data.append("A sentence stored as UTF-16 text. Another one follows it.".data(using: .utf16LittleEndian)!)
+    let url = try tempFile("wide.txt", contents: data)
+    XCTAssertEqual(try TextImporter.load(url: url).sentences.count, 2)
+  }
+
+  func testLegacyEncodedTextStillLoads() throws {
+    let url = try tempFile("cafe.txt", contents: try XCTUnwrap("Un caf\u{00E9} tr\u{00E8}s chaud. Il fait froid dehors.".data(using: .windowsCP1252)))
+    XCTAssertEqual(try TextImporter.load(url: url).sentences.count, 2)
+  }
+
   func testErrorsHaveFriendlyMessages() {
-    let errors: [ImportError] = [.unreadable(URL(fileURLWithPath: "/x/y.txt")), .empty, .unsupported("Pages")]
+    let errors: [ImportError] = [.unreadable(URL(fileURLWithPath: "/x/y.txt")), .empty, .notText, .unsupported("Pages")]
     for error in errors {
       XCTAssertFalse(error.errorDescription?.isEmpty ?? true)
       XCTAssertFalse(error.recoverySuggestion?.isEmpty ?? true)

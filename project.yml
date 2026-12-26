@@ -55,8 +55,6 @@ targets:
         NSPrincipalClass: NSApplication
         NSSupportsAutomaticTermination: true
         NSSupportsSuddenTermination: true
-        NSAppTransportSecurity:
-          NSAllowsArbitraryLoads: true
         NSServices:
           - NSMenuItem:
               default: Fold Selection
@@ -124,6 +122,22 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         TEST_HOST: ""
         BUNDLE_LOADER: ""
+  FoldTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: Sources/Fold
+        excludes:
+          - main.swift
+      - Tests/FoldTests
+    dependencies:
+      - target: FoldCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: lab.mia.fold.app-tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: ""
+        BUNDLE_LOADER: ""
 schemes:
   Fold:
     build:
@@ -131,6 +145,7 @@ schemes:
         FoldCore: all
         Fold: all
         FoldCoreTests: [test]
+        FoldTests: [test]
     run:
       config: Debug
       executable: Fold
@@ -138,6 +153,7 @@ schemes:
       config: Debug
       targets:
         - FoldCoreTests
+        - FoldTests
     profile:
       config: Release
       executable: Fold

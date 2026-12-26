@@ -29,11 +29,24 @@ final class ReaderModel {
   private(set) var documentID = 0
   private(set) var rankingRevision = 0
   private(set) var pending = 0
+  private(set) var rankingProgress = 0.0
 
   var onChange: (() -> Void)?
+  var onProgress: (() -> Void)?
   var onSettled: (() -> Void)?
 
+  typealias RankingJob = (Document, @escaping (Double) -> Void) -> Ranking
+
+  private let rankingJob: RankingJob
   private var rankingGeneration = 0
+
+  init(rankingJob: @escaping RankingJob = ReaderModel.deviceRanking) {
+    self.rankingJob = rankingJob
+  }
+
+  static func deviceRanking(_ document: Document, progress: @escaping (Double) -> Void) -> Ranking {
+    Ranker.rank(document, embedder: NLSentenceEmbedder(language: document.language ?? .english), progress: progress)
+  }
 
   var document: Document? {
     if case .reading(let document, _, _) = state { return document }
@@ -142,12 +155,22 @@ final class ReaderModel {
   private func startRanking(_ document: Document) {
     rankingGeneration += 1
     let generation = rankingGeneration
+    rankingProgress = 0
+    let job = rankingJob
     DispatchQueue.global(qos: .userInitiated).async {
-      let embedder = NLSentenceEmbedder(language: document.language ?? .english)
-      let ranking = Ranker.rank(document, embedder: embedder)
+      let ranking = job(document) { value in
+        DispatchQueue.main.async { [weak self] in
+          guard let self, self.rankingGeneration == generation, !self.rankingReady else { return }
+          let published = min(1, max(0, value))
+          guard Int(published * 100) > Int(self.rankingProgress * 100) else { return }
+          self.rankingProgress = published
+          self.onProgress?()
+        }
+      }
       DispatchQueue.main.async { [weak self] in
         guard let self, self.rankingGeneration == generation,
               case .reading(let current, var fold, _) = self.state else { return }
+        self.rankingProgress = 1
         let pins = fold.pinned
         fold = Fold(count: current.sentences.count, ranking: ranking)
         fold.pinned = pins

@@ -23,23 +23,84 @@ public struct NLSentenceEmbedder: Embedder {
     vectors(for: sentences, progress: nil)
   }
 
+  /// Loading the sentence model from disk is the slow part of a first ranking; call this early, off the main thread.
+  public static func warmUp(language: NLLanguage) {
+    _ = NLEmbedding.sentenceEmbedding(for: language)?.vector(for: "Warm up.")
+  }
+
   public func vectors(for sentences: [String], progress: ((Double) -> Void)?) -> [[Double]]? {
-    guard let embedding = NLEmbedding.sentenceEmbedding(for: language) else { return nil }
-    let zero = [Double](repeating: 0, count: embedding.dimension)
+    guard let first = NLEmbedding.sentenceEmbedding(for: language) else { return nil }
+    let count = sentences.count
+    let dimension = first.dimension
+    let workers = max(1, min(NLSentenceEmbedder.maxWorkers, ProcessInfo.processInfo.activeProcessorCount, count / NLSentenceEmbedder.minPerWorker))
+    // Chunks are small so that workers finish together; each worker owns its embedding because NLEmbedding documents no thread safety.
+    let chunk = max(1, min(64, count / (workers * 4)))
+    let chunks = (count + chunk - 1) / chunk
+    let results = ResultBuffer(count: count)
+    let next = Counter()
+    let embeddings = (0..<workers).map { $0 == 0 ? first : NLEmbedding.sentenceEmbedding(for: language) }
+    DispatchQueue.concurrentPerform(iterations: workers) { worker in
+      guard let embedding = embeddings[worker] else { return }
+      while true {
+        let c = next.take()
+        guard c < chunks else { return }
+        let range = (c * chunk)..<min(count, (c + 1) * chunk)
+        for i in range { results.set(i, embedding.vector(for: sentences[i])) }
+        results.finish(range.count, progress: progress)
+      }
+    }
+    let zero = [Double](repeating: 0, count: dimension)
     var found = 0
     var out: [[Double]] = []
-    out.reserveCapacity(sentences.count)
-    let step = max(1, sentences.count / 50)
-    for (i, sentence) in sentences.enumerated() {
-      if let v = embedding.vector(for: sentence) {
+    out.reserveCapacity(count)
+    for i in 0..<count {
+      if let v = results.get(i) {
         out.append(v)
         found += 1
       } else {
         out.append(zero)
       }
-      if i % step == 0 { progress?(Double(i) / Double(sentences.count)) }
     }
     return found == 0 ? nil : out
+  }
+
+  static let maxWorkers = 8
+  static let minPerWorker = 8
+}
+
+private final class Counter: @unchecked Sendable {
+  private let lock = NSLock()
+  private var value = 0
+
+  func take() -> Int {
+    lock.lock()
+    defer { lock.unlock() }
+    value += 1
+    return value - 1
+  }
+}
+
+private final class ResultBuffer: @unchecked Sendable {
+  private let lock = NSLock()
+  private var rows: [[Double]?]
+  private var done = 0
+
+  init(count: Int) { rows = [[Double]?](repeating: nil, count: count) }
+
+  func set(_ i: Int, _ row: [Double]?) {
+    lock.lock()
+    rows[i] = row
+    lock.unlock()
+  }
+
+  func get(_ i: Int) -> [Double]? { rows[i] }
+
+  /// The callback runs under the lock so that reports arrive one at a time and never out of order.
+  func finish(_ n: Int, progress: ((Double) -> Void)?) {
+    lock.lock()
+    defer { lock.unlock() }
+    done += n
+    progress?(Double(done) / Double(rows.count))
   }
 }
 

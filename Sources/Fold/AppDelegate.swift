@@ -1,5 +1,6 @@
 import AppKit
 import FoldCore
+import NaturalLanguage
 import UniformTypeIdentifiers
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation, ReaderHost {
@@ -23,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   // MARK: Lifecycle
 
   func applicationWillFinishLaunching(_ notification: Notification) {
+    DispatchQueue.global(qos: .userInitiated).async { NLSentenceEmbedder.warmUp(language: .english) }
     recentMenu.delegate = self
     NSApp.mainMenu = MainMenu.build(recent: recentMenu, services: servicesMenu)
     NSApp.servicesProvider = self
@@ -216,10 +218,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     alert.addButton(withTitle: "Cancel")
     alert.window.initialFirstResponder = field
     guard alert.runModal() == .alertFirstButtonReturn else { return }
-    var text = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+    let text = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !text.isEmpty else { return }
-    if !text.contains("://") { text = "https://" + text }
-    guard let url = PageFetcher.looksLikeWebAddress(text) else {
+    guard let url = PageFetcher.webURL(from: text) else {
       let failure = NSAlert()
       failure.messageText = "That does not look like a web address."
       failure.informativeText = "Try something like https://example.com/article."

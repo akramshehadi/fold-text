@@ -49,6 +49,20 @@
                ReferencedContainer = "container:Fold.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "E2AB0B686190E053F54D4A50"
+               BuildableName = "FoldTests.xctest"
+               BlueprintName = "FoldTests"
+               ReferencedContainer = "container:Fold.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction
@@ -75,6 +89,17 @@
                BlueprintIdentifier = "1CA74D7A66A4B8384CF551ED"
                BuildableName = "FoldCoreTests.xctest"
                BlueprintName = "FoldCoreTests"
+               ReferencedContainer = "container:Fold.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "E2AB0B686190E053F54D4A50"
+               BuildableName = "FoldTests.xctest"
+               BlueprintName = "FoldTests"
                ReferencedContainer = "container:Fold.xcodeproj">
             </BuildableReference>
          </TestableReference>

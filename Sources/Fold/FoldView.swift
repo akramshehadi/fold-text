@@ -115,7 +115,8 @@ final class FoldView: NSView {
       engine.setDocument(document.sentences)
       engineDocumentID = model.documentID
     }
-    let sameDocument = layoutKey?.documentID == key.documentID && layoutKey?.rankingRevision == key.rankingRevision
+    let continuesDocument = layoutKey?.documentID == key.documentID
+    let sameDocument = continuesDocument && layoutKey?.rankingRevision == key.rankingRevision
     let previousK = layout?.k
     let start = DispatchTime.now().uptimeNanoseconds
     let result = engine.layout(fold: fold, size: bounds.size, style: style, hint: sameDocument ? previousK : nil)
@@ -123,7 +124,7 @@ final class FoldView: NSView {
     let sizeChanged = layoutKey?.size != key.size
     layoutKey = key
     layout = result
-    trackVisibility(result, isContinuation: sameDocument)
+    trackVisibility(result, isContinuation: continuesDocument)
     if sameDocument, let previousK, previousK != result.k, sizeChanged {
       kDidChange(to: result.k, total: fold.count)
     }
@@ -297,20 +298,9 @@ final class FoldView: NSView {
 
   func footerText(for layout: FoldLayoutResult) -> String {
     if let flashText { return flashText }
-    if let hover = hoverMark, hover < layout.marks.count {
-      let count = layout.marks[hover].run.count
-      return "\(count) \(count == 1 ? "sentence" : "sentences") folded here \u{00B7} click to unfold"
-    }
-    let n = model.document?.sentences.count ?? 0
-    var text: String
-    if layout.k >= n {
-      text = "everything \u{00B7} \(n) \(n == 1 ? "sentence" : "sentences")"
-    } else {
-      let percent = max(1, Int((Double(layout.k) / Double(max(1, n)) * 100).rounded()))
-      text = "\(layout.k) of \(n) \u{00B7} \(percent)%"
-    }
-    if !model.rankingReady { text += " \u{00B7} reading\u{2026}" }
-    return text
+    if let hover = hoverMark, hover < layout.marks.count { return FooterText.folded(layout.marks[hover].run.count) }
+    return FooterText.summary(shown: layout.k, of: model.document?.sentences.count ?? 0,
+                              readingProgress: model.rankingReady ? nil : model.rankingProgress)
   }
 
   private func drawFooter(_ layout: FoldLayoutResult, palette: Palette) {

@@ -48,13 +48,29 @@ public enum TextImporter {
     case "doc", "pages", "odt", "epub", "key", "numbers", "xls", "xlsx", "ppt", "pptx":
       throw ImportError.unsupported("\(ext.uppercased()) files")
     default:
-      if data.prefix(4096).contains(0) { throw ImportError.unsupported(ext.isEmpty ? "this kind of file" : "\(ext) files") }
+      guard looksLikeText(data) else { throw ImportError.notText }
       return Document(text: try text(from: data, url: url))
     }
   }
 
+  private static func hasUTF16ByteOrderMark(_ data: Data) -> Bool {
+    data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF])
+  }
+
+  /// Text may contain any bytes in a legacy encoding, so only NULs (outside UTF-16) and a heavy share of control codes give a file away.
+  static func looksLikeText(_ data: Data) -> Bool {
+    if hasUTF16ByteOrderMark(data) { return true }
+    let sample = data.prefix(4096)
+    var controls = 0
+    for byte in sample {
+      if byte == 0 { return false }
+      if byte < 32, byte != 9, byte != 10, byte != 12, byte != 13, byte != 27 { controls += 1 }
+    }
+    return controls * 10 <= sample.count
+  }
+
   private static func text(from data: Data, url: URL) throws -> String {
-    if data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF]), let s = String(data: data, encoding: .utf16) { return s }
+    if hasUTF16ByteOrderMark(data), let s = String(data: data, encoding: .utf16) { return s }
     if let s = String(data: data, encoding: .utf8) { return s }
     var converted: NSString?
     var lossy = ObjCBool(false)

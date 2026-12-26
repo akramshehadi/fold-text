@@ -2,9 +2,14 @@ import Foundation
 import FoldCore
 
 enum PageFetcher {
-  struct Failure: Error {
+  struct Failure: Error, Equatable {
     let message: String
     let suggestion: String
+  }
+
+  struct Address: Equatable {
+    let url: URL
+    let upgradedFromHTTP: Bool
   }
 
   static func looksLikeWebAddress(_ text: String) -> URL? {
@@ -15,7 +20,35 @@ enum PageFetcher {
     return url
   }
 
-  static func fetch(_ url: URL, completion: @escaping (Result<Document, Failure>) -> Void) -> URLSessionTask {
+  /// What a person typed into Open Location: an explicit http or https address is kept as is, a bare address gets https.
+  static func webURL(from text: String) -> URL? {
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    if trimmed.contains("://") { return looksLikeWebAddress(trimmed) }
+    guard !trimmed.isEmpty, !trimmed.contains(where: \.isWhitespace),
+          let url = URL(string: "https://" + trimmed), let host = url.host, url.user == nil,
+          host.contains("."), !host.hasPrefix("."), !host.hasSuffix(".") else { return nil }
+    return url
+  }
+
+  /// Fold only loads over https, so an http address is rewritten to its https twin before anything is requested.
+  static func secure(_ url: URL) -> Address {
+    guard url.scheme?.lowercased() == "http", var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+      return Address(url: url, upgradedFromHTTP: false)
+    }
+    components.scheme = "https"
+    if components.port == 80 { components.port = nil }
+    return Address(url: components.url ?? url, upgradedFromHTTP: true)
+  }
+
+  static func secureAddress(from text: String) -> Address? {
+    webURL(from: text).map(secure)
+  }
+
+  static func fetch(_ address: Address, completion: @escaping (Result<Document, Failure>) -> Void) -> URLSessionTask {
+    fetch(address.url, upgradedFromHTTP: address.upgradedFromHTTP, completion: completion)
+  }
+
+  private static func fetch(_ url: URL, upgradedFromHTTP: Bool, completion: @escaping (Result<Document, Failure>) -> Void) -> URLSessionTask {
     let configuration = URLSessionConfiguration.ephemeral
     configuration.httpCookieStorage = nil
     configuration.httpShouldSetCookies = false
@@ -27,7 +60,7 @@ enum PageFetcher {
     let task = session.dataTask(with: url) { data, response, error in
       session.finishTasksAndInvalidate()
       if let error {
-        completion(.failure(describe(error, host: host)))
+        completion(.failure(describe(error, host: host, upgradedFromHTTP: upgradedFromHTTP)))
         return
       }
       if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
@@ -59,14 +92,25 @@ enum PageFetcher {
     Failure(message: "Fold couldn't find an article on \(host).", suggestion: "Select the text on the page, copy it, and paste it into Fold.")
   }
 
-  private static func describe(_ error: Error, host: String) -> Failure {
+  private static let suggestsPlainHTTPOnly: Set<URLError.Code> = [.cannotConnectToHost, .networkConnectionLost, .secureConnectionFailed, .cannotLoadFromNetwork]
+
+  static func secureOnly(_ host: String) -> Failure {
+    Failure(message: "Fold only loads pages over a secure connection.",
+            suggestion: "\(host) did not answer over https. Look for a secure address, or select the text on the page, copy it, and paste it into Fold.")
+  }
+
+  static func describe(_ error: Error, host: String, upgradedFromHTTP: Bool = false) -> Failure {
     let code = (error as? URLError)?.code
     switch code {
+    case .appTransportSecurityRequiresSecureConnection:
+      return secureOnly(host)
+    case .some(let failed) where upgradedFromHTTP && PageFetcher.suggestsPlainHTTPOnly.contains(failed):
+      return secureOnly(host)
     case .timedOut:
       return Failure(message: "\(host) took too long to answer.", suggestion: "Check the connection, or paste the text instead.")
     case .cancelled:
       return Failure(message: "The request was cancelled.", suggestion: "Try again, or paste the text instead.")
-    case .appTransportSecurityRequiresSecureConnection, .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate:
+    case .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate:
       return Failure(message: "Could not make a secure connection to \(host).", suggestion: "Try the address with https, or paste the text instead.")
     default:
       return Failure(message: "Could not reach \(host).", suggestion: "Check the connection, or paste the text instead.")

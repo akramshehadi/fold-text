@@ -41,6 +41,7 @@ final class ReaderWindowController: NSWindowController, NSWindowDelegate, NSMenu
     foldView.delegate = self
     spring = WindowSpring(window: window)
     model.onChange = { [weak self] in self?.modelChanged() }
+    model.onProgress = { [weak self] in self?.foldView.needsDisplay = true }
     NotificationCenter.default.addObserver(forName: .foldPreferencesChanged, object: nil, queue: .main) { [weak self] _ in
       self?.foldView.needsDisplay = true
     }
@@ -114,14 +115,16 @@ final class ReaderWindowController: NSWindowController, NSWindowDelegate, NSMenu
     }
   }
 
-  func loadWeb(_ url: URL, undoAs actionName: String? = nil) {
+  func loadWeb(_ requested: URL, undoAs actionName: String? = nil) {
     cancelLoads()
+    let address = PageFetcher.secure(requested)
+    let url = address.url
     let token = loadToken
     let previous = model.content
     let host = url.host ?? url.absoluteString
     model.beginPending()
     model.fetching(host: host, source: .web(url))
-    fetchTask = PageFetcher.fetch(url) { [weak self] result in
+    fetchTask = PageFetcher.fetch(address) { [weak self] result in
       DispatchQueue.main.async {
         guard let self else { return }
         defer { self.model.endPending() }
@@ -390,6 +393,7 @@ final class ReaderWindowController: NSWindowController, NSWindowDelegate, NSMenu
     spring.cancel()
     cancelLoads()
     model.onChange = nil
+    model.onProgress = nil
     host?.readerDidClose(self)
   }
 }
