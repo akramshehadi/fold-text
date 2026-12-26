@@ -20,6 +20,11 @@ extension FoldView {
     model.title ?? "Fold"
   }
 
+  override func accessibilityValue() -> Any? {
+    guard let document = model.document, let visible = currentLayout()?.visible, mode.isPaged else { return nil }
+    return FoldText.plain(document.sentences, indices: visible)
+  }
+
   override func accessibilityChildren() -> [Any]? {
     guard let window else { return [] }
     func screenFrame(_ rect: NSRect) -> NSRect {

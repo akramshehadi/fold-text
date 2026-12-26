@@ -51,3 +51,15 @@ Phase 2: DESIGN.md brief, three rendered visual directions, pick one, icon.
 - Interface landed in a798f90. Live walkthrough under way through computer-use app_* tools. Issues 3 to 7 fixed and retested live. 73 tests pass.
 - Still to verify live: corner drag (needs the window on the current Space, so use --frames instead), copy and export, Open, Open Location, Open Recent, New Window, empty and error states, light mode, full screen, Settings, text size, drag and drop, restore on relaunch, idle CPU and memory.
 - Known issues to fix: huge.txt ranking takes over 90 s, binary.txt error text is misleading, NSAllowsArbitraryLoads is broad, missing tests for WindowPlanner and friends.
+
+## Update, Phase 4 round 1 (2026-12-25 evening)
+
+Done and committed (`f3dcf55`): parallel embedding and lexical ranking above 2000 sentences, footer progress, fresh fade when the ranking lands, truthful binary file error, ATS removed with https upgrade, FoldTests bundle. 136 tests pass.
+
+Verified live in round 1: Settings (switch, text size stepper, typeface pop-up), About, Open Location with a real Wikipedia page, Everything, The Gist, Bigger Text, Actual Size, Unfold a Step, fold mark click, Undo with frame, New Window, Welcome to Fold reusing an empty window.
+
+In progress (implementer subagent, batch 2): issue 8 web page cleanup, prose prior in the ranker, `--dump k`, issue 9 page turning for texts longer than the screen with `--page n`.
+
+Next: review and verify batch 2, retest live, commit. Then rounds 2 to 5: light mode, tiny and huge windows, `--frames` sequences, export, copy, paste, drag and drop, full screen, relaunch restore, idle CPU and memory, the designer review and the first-time-user review. Then DELIVER.
+
+Known limits for NEEDS_HUMAN.md: Edit > Copy cannot be driven by the test tools, corner drag by hand, haptic feel, VoiceOver, Services, sleep and wake.

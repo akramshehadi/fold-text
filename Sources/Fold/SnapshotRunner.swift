@@ -27,7 +27,17 @@ final class SnapshotRunner {
     DispatchQueue.main.asyncAfter(deadline: .now() + 45) { [weak self] in
       guard let self, !self.scheduled else { return }
       self.scheduled = true
-      if self.options.framesDirectory != nil { self.renderFrames() } else { self.renderSnapshot() }
+      self.finish()
+    }
+  }
+
+  private func finish() {
+    if options.dump != nil {
+      dumpRanking()
+    } else if options.framesDirectory != nil {
+      renderFrames()
+    } else {
+      renderSnapshot()
     }
   }
 
@@ -54,9 +64,7 @@ final class SnapshotRunner {
   private func settledOnce() {
     guard model.isSettled, !scheduled else { return }
     scheduled = true
-    DispatchQueue.main.async { [self] in
-      if options.framesDirectory != nil { renderFrames() } else { renderSnapshot() }
-    }
+    DispatchQueue.main.async { [self] in finish() }
   }
 
   private func resize(_ size: CGSize) {
@@ -92,8 +100,23 @@ final class SnapshotRunner {
     }
   }
 
+  private func dumpRanking() {
+    guard let k = options.dump, let document = model.document, let fold = model.fold else {
+      FileHandle.standardError.write(Data("nothing to dump: no text was loaded\n".utf8))
+      exit(1)
+    }
+    let ranks = Dictionary(uniqueKeysWithValues: fold.ranking.order.enumerated().map { ($1, $0 + 1) })
+    var lines = ""
+    for index in fold.visible(k) {
+      lines += "\(ranks[index] ?? 0)\t\(document.sentences[index].text)\n"
+    }
+    FileHandle.standardOutput.write(Data(lines.utf8))
+    exit(0)
+  }
+
   private func renderSnapshot() {
     guard let output = options.snapshot else { return }
+    if let page = options.page { view.showPage(number: page) }
     _ = view.currentLayout()
     if options.fresh, let layout = view.layout, let fold = model.fold {
       let visible = Set(layout.visible)
@@ -102,9 +125,10 @@ final class SnapshotRunner {
     }
     write(view.pngData(scale: 2), to: output)
     let layout = view.layout
-    let json = String(format: "{\"k\":%d,\"n\":%d,\"columns\":%d,\"fontSize\":%.1f,\"layoutMs\":%.2f,\"state\":\"%@\",\"rankingReady\":%@}",
+    let json = String(format: "{\"k\":%d,\"n\":%d,\"columns\":%d,\"fontSize\":%.1f,\"layoutMs\":%.2f,\"state\":\"%@\",\"rankingReady\":%@,\"page\":%d,\"pages\":%d}",
                       layout?.k ?? 0, model.document?.sentences.count ?? 0, layout?.columnCount ?? 0,
-                      Double(layout?.fontSize ?? 0), view.lastLayoutMs, stateName, model.rankingReady ? "true" : "false")
+                      Double(layout?.fontSize ?? 0), view.lastLayoutMs, stateName, model.rankingReady ? "true" : "false",
+                      view.pageState?.number ?? 0, view.pageState?.count ?? 0)
     print(json)
     exit(0)
   }

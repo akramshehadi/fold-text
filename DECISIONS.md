@@ -25,3 +25,19 @@ No sound design. A reading app that makes noise gets muted. Touch feedback on th
 
 ## Input paths (2026-12-25)
 Paste, file open, drag and drop, the Services menu and a dropped web link. Fetching a link is the only feature that needs the network. Everything else is local.
+
+## Phase 4, round 1: long texts turn pages
+
+The earlier rule said a text too long for the largest window shows as much as fits. Live testing on a 247 sentence Wikipedia article showed the cost. Everything filled a 2445x1043 display and still hid 106 sentences, with no way to reach them. A reader that cannot show the whole text is a toy.
+
+New rule. Everything always shows everything. If the whole text does not fit the largest window the screen allows, the text turns pages with Space, the arrow keys or a two-finger swipe. The footer reads `page 2 of 3 · everything`. Dragging the window smaller folds the text again, so the window stays the throttle. Scrolling is still absent, because a page is a fixed thing and a scroll position is not.
+
+Rejected. Scrolling at full detail (breaks the one rule). Shrinking the type until it fits (unreadable on long texts). Leaving it as is and calling it a triage tool (dishonest menu item).
+
+## Phase 4, round 1: web pages are cleaned harder, and prose outranks lists
+
+The gist of a Wikipedia article led with an "External links" entry. The HTML reader now drops citation superscripts and the apparatus sections (References, Notes, See also, External links, Further reading). The ranker gets a prose prior so a line with no verb or a bibliography entry sinks.
+
+## Phase 4, round 1: very long texts use the lexical ranker
+
+Above 2000 sentences the sentence model costs about a millisecond per sentence even on eight cores. Those texts are ranked with the lexical embedder and finish in well under a second. The ranking is coarser. A 5000 sentence text at 23 sentences is a coarse view anyway.

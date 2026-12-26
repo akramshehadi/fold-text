@@ -99,4 +99,32 @@ final class WindowPlannerTests: XCTestCase {
     XCTAssertEqual(frame.width, 600)
     XCTAssertEqual(frame.height, 500)
   }
+
+  func testEverythingThatFitsTheBoundsIsShownWhole() {
+    let (planner, engine, fold) = make(sentences: 12)
+    guard case .fits(let size) = planner.everything(startingAt: 520, atLeast: FoldLayoutMetrics.minWindow.height) else {
+      return XCTFail("12 sentences fit a 1600 x 1000 screen")
+    }
+    XCTAssertEqual(fit(engine, fold, size), fold.count)
+    XCTAssertLessThanOrEqual(size.width, screen.width)
+    XCTAssertLessThanOrEqual(size.height, screen.height)
+  }
+
+  func testEverythingThatDoesNotFitTheBoundsTurnsPagesInTheLargestWindow() {
+    let (planner, engine, fold) = make(sentences: 400)
+    XCTAssertLessThan(fit(engine, fold, screen), fold.count, "precondition: the text overflows the screen")
+    guard case .pages(let size) = planner.everything(startingAt: 520, atLeast: FoldLayoutMetrics.minWindow.height) else {
+      return XCTFail("400 sentences cannot fit a 1600 x 1000 screen")
+    }
+    XCTAssertEqual(size.height, screen.height)
+    XCTAssertLessThanOrEqual(size.width, screen.width)
+    XCTAssertGreaterThanOrEqual(size.width, 520)
+    XCTAssertGreaterThan(engine.paginate(size: size, style: style).pageCount, 1)
+  }
+
+  func testEverythingNeverShrinksBelowTheWidthItStartsFrom() {
+    let (planner, _, _) = make(sentences: 400, bounds: CGSize(width: 900, height: 600))
+    guard case .pages(let size) = planner.everything(startingAt: 880, atLeast: 150) else { return XCTFail("expected pages") }
+    XCTAssertGreaterThanOrEqual(size.width, 880)
+  }
 }

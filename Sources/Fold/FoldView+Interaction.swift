@@ -43,6 +43,11 @@ extension FoldView {
   }
 
   override func keyDown(with event: NSEvent) {
+    if mode.isPaged, event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
+       let turn = PageTurn(keyCode: event.keyCode, shift: event.modifierFlags.contains(.shift)) {
+      turnPage(turn)
+      return
+    }
     let count = layout?.marks.count ?? 0
     switch event.keyCode {
     case 48 where count > 0:
@@ -62,6 +67,18 @@ extension FoldView {
       if focusedMark != nil { focusedMark = nil } else { super.keyDown(with: event) }
     default:
       super.keyDown(with: event)
+    }
+  }
+
+  override func scrollWheel(with event: NSEvent) {
+    guard mode.isPaged else {
+      super.scrollWheel(with: event)
+      return
+    }
+    let dx = event.isDirectionInvertedFromDevice ? event.scrollingDeltaX : -event.scrollingDeltaX
+    let dy = event.isDirectionInvertedFromDevice ? event.scrollingDeltaY : -event.scrollingDeltaY
+    if let turn = swipe.feed(deltaX: dx, deltaY: dy, phase: event.phase, momentum: event.momentumPhase) {
+      turnPage(turn)
     }
   }
 

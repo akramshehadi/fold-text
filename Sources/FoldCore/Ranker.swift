@@ -1,5 +1,6 @@
 import Accelerate
 import Foundation
+import NaturalLanguage
 
 public struct Ranking: Equatable, Sendable {
   public let order: [Int]
@@ -23,6 +24,13 @@ public enum Ranker {
     "if", "because", "which", "hence", "nevertheless", "nonetheless", "consequently", "additionally", "although",
     "though", "whereas", "similarly", "conversely"
   ]
+
+  /// A fragment, a sentence with no verb, or a list or citation entry is kept in the ranking but scored at a quarter.
+  private static let weakFactor = 0.25
+  private static let listMarker = NSRegularExpression.make("^\\s*(?:[\u{2191}-\u{2193}\u{2190}\u{2192}\u{25B2}\u{25BC}\u{25BA}\u{2022}\u{25E6}\u{25AA}\u{2023}\u{00B7}*>]|[-\u{2013}\u{2014}]\\s|\\d{1,3}[.)]\\s)")
+  private static let titledYear = NSRegularExpression.make(
+    "^[^()]{0,120}\\((?:1[4-9]|20)\\d\\d[a-z]?\\)[.,:;]?\\s*(?:[\\p{Lu}\"\u{201C}'][^.!?()]*)?\\.?$")
+  private static let subtitledYear = NSRegularExpression.make("^[^.!?()]{0,300}:[^.!?():]*\\((?:1[4-9]|20)\\d\\d[a-z]?\\)")
 
   public static func leadRanking(_ doc: Document) -> Ranking {
     let sentences = doc.sentences
@@ -80,7 +88,8 @@ public enum Ranker {
     let textRank = graph.textRank()
     report(0.7)
 
-    let base = baseScores(content: content, centroid: centroid, textRank: textRank)
+    let weak = proseWeakness(content.map(\.text), language: doc.language, checkVerbs: m <= semanticLimit)
+    let base = baseScores(content: content, centroid: centroid, textRank: textRank, weak: weak)
     let parents = parentLinks(content: content)
     let chosen = selectGreedily(base: base, parents: parents, graph: graph) { report(0.7 + 0.3 * $0) }
     report(1)
@@ -148,7 +157,56 @@ public enum Ranker {
     }
   }
 
-  private static func baseScores(content: [Sentence], centroid: [Double], textRank: [Double]) -> [Double] {
+  static func proseWeakness(_ texts: [String], language: NLLanguage?, checkVerbs: Bool) -> [Bool] {
+    let verbs = checkVerbs ? VerbFinder(language: language) : nil
+    return texts.map { text in
+      text.wordCount < 5 || looksLikeListEntry(text) || (verbs.map { !$0.hasVerb(text) } ?? false)
+    }
+  }
+
+  static func looksLikeListEntry(_ text: String) -> Bool {
+    if listMarker.matches(text) { return true }
+    if text.contains("ISBN") || text.contains("Archived from the original") { return true }
+    var noise = 0
+    var total = 0
+    for ch in text {
+      total += 1
+      if ch.isNumber || ch.isPunctuation || ch.isSymbol { noise += 1 }
+    }
+    if total > 0, noise * 3 > total { return true }
+    return titledYear.matches(text) || subtitledYear.matches(text)
+  }
+
+  private struct VerbFinder {
+    private let tagger = NLTagger(tagSchemes: [.lexicalClass])
+    private let language: NLLanguage
+
+    /// Nil when the system cannot tag the language, so such a document is never penalised for lacking verbs.
+    init?(language: NLLanguage?) {
+      guard let language, NLTagger.availableTagSchemes(for: .word, language: language).contains(.lexicalClass) else {
+        return nil
+      }
+      self.language = language
+    }
+
+    func hasVerb(_ text: String) -> Bool {
+      tagger.string = text
+      let range = text.startIndex..<text.endIndex
+      tagger.setLanguage(language, range: range)
+      var found = false
+      tagger.enumerateTags(in: range, unit: .word, scheme: .lexicalClass,
+                           options: [.omitWhitespace, .omitPunctuation]) { tag, _ in
+        if tag == .verb {
+          found = true
+          return false
+        }
+        return true
+      }
+      return found
+    }
+  }
+
+  private static func baseScores(content: [Sentence], centroid: [Double], textRank: [Double], weak: [Bool]) -> [Double] {
     let m = content.count
     var ordinal: [Int] = []
     var seen = -1
@@ -175,6 +233,7 @@ public enum Ranker {
       if s.text.hasSuffix("?") || s.text.hasSuffix("？") { score -= 0.3 }
       if parents[i] != nil { score -= s.indexInParagraph == 0 ? 0.30 : 0.08 }
       if i == 0, words >= 5 { score += 0.5 }
+      if weak[i] { score = score > 0 ? score * weakFactor : score / weakFactor }
       scores[i] = score
     }
     return scores

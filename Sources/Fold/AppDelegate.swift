@@ -301,13 +301,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     return super.forwardingTarget(for: selector)
   }
 
-  private static let readerCommands: Set<Selector> = [
+  static let readerCommands: Set<Selector> = [
     #selector(ReaderWindowController.undo(_:)), #selector(ReaderWindowController.redo(_:)),
     #selector(ReaderWindowController.refoldEverything(_:)), #selector(ReaderWindowController.unfoldStep(_:)),
     #selector(ReaderWindowController.foldStep(_:)), #selector(ReaderWindowController.showOneSentence(_:)),
     #selector(ReaderWindowController.showGist(_:)), #selector(ReaderWindowController.showEverything(_:)),
     #selector(ReaderWindowController.copy(_:)), #selector(ReaderWindowController.copyEverything(_:)),
     #selector(ReaderWindowController.paste(_:)), #selector(ReaderWindowController.exportVisibleText(_:)),
+    #selector(ReaderWindowController.nextPage(_:)), #selector(ReaderWindowController.previousPage(_:)),
   ]
 
   // MARK: Services

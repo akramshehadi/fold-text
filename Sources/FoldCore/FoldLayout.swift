@@ -276,10 +276,10 @@ public final class FoldLayoutEngine {
     return runs
   }
 
-  private func compose(visible: [Int], kit: Kit) -> Composition {
+  private func compose(visible: [Int], kit: Kit, marks showsMarks: Bool = true) -> Composition {
     var c = Composition()
     c.visible = visible
-    c.runs = FoldLayoutEngine.runs(for: visible, count: sentences.count)
+    c.runs = showsMarks ? FoldLayoutEngine.runs(for: visible, count: sentences.count) : []
     var runByAfter: [Int: Int] = [:]
     var leadingRun: Int?
     for (i, run) in c.runs.enumerated() {
@@ -327,8 +327,8 @@ public final class FoldLayoutEngine {
     return c
   }
 
-  private func attempt(visible: [Int], kit: Kit, geometry: Geometry) -> Attempt {
-    let composition = compose(visible: visible, kit: kit)
+  private func attempt(visible: [Int], kit: Kit, geometry: Geometry, marks: Bool = true) -> Attempt {
+    let composition = compose(visible: visible, kit: kit, marks: marks)
     let length = composition.text.length
     var frames: [CTFrame] = []
     var consumed = 0
@@ -435,6 +435,49 @@ public final class FoldLayoutEngine {
       }
     }
     return assemble(chosen, fontSize: fontSize, display: display, truncated: false)
+  }
+
+  /// Lays out the whole text as consecutive pages and returns where each begins. A page holds as many whole
+  /// sentences as fit, and never ends on a heading unless the text does.
+  public func paginate(size: CGSize, style: FoldLayoutStyle) -> Pagination {
+    let n = sentences.count
+    guard n > 0, let geometry = Geometry(size: size, scale: 1, maxColumns: style.maxColumns) else {
+      return Pagination(starts: n > 0 ? [0] : [], sentenceCount: n)
+    }
+    let kit = kit(size: max(FoldLayoutMetrics.minTextSize, style.bodySize), style: style, display: false)
+    var starts: [Int] = []
+    var start = 0
+    var hint: Int?
+    while start < n {
+      starts.append(start)
+      let end = pageEnd(from: start, kit: kit, geometry: geometry, style: style, hint: hint)
+      hint = end - start
+      start = end
+    }
+    return Pagination(starts: starts, sentenceCount: n)
+  }
+
+  /// One page of a pagination: the sentences in `range`, contiguous and without fold marks. A single sentence
+  /// taller than the page is cut with an ellipsis rather than dropped.
+  public func page(_ range: Range<Int>, size: CGSize, style: FoldLayoutStyle) -> FoldLayoutResult {
+    guard !range.isEmpty, range.lowerBound >= 0, range.upperBound <= sentences.count,
+          let geometry = Geometry(size: size, scale: 1, maxColumns: style.maxColumns) else {
+      return .empty()
+    }
+    let body = max(FoldLayoutMetrics.minTextSize, style.bodySize)
+    let made = attempt(visible: Array(range), kit: kit(size: body, style: style, display: false), geometry: geometry, marks: false)
+    return assemble(made, fontSize: body, display: false, truncated: !made.fits)
+  }
+
+  private func pageEnd(from start: Int, kit: Kit, geometry: Geometry, style: FoldLayoutStyle, hint: Int?) -> Int {
+    let n = sentences.count
+    func fits(_ count: Int) -> Bool {
+      attempt(visible: Array(start..<(start + count)), kit: kit, geometry: geometry, marks: false).fits
+    }
+    let guess = hint.map { max($0, 1) } ?? estimate(geometry: geometry, size: kit.size)
+    var end = start + FoldLayoutEngine.largestFit(lo: 1, hi: n - start, guess: guess, fits: fits)
+    while end < n, end - 1 > start, sentences[end - 1].isHeading { end -= 1 }
+    return end
   }
 
   private func displayAttempt(visible: [Int], style: FoldLayoutStyle, size: CGSize, low: CGFloat) -> (attempt: Attempt, size: CGFloat)? {

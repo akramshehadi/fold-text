@@ -13,8 +13,10 @@ struct LaunchOptions {
   var from = CGSize(width: 300, height: 180)
   var to = CGSize(width: 1300, height: 820)
   var count = 30
+  var dump: Int?
+  var page: Int?
 
-  var isAutomated: Bool { snapshot != nil || framesDirectory != nil }
+  var isAutomated: Bool { snapshot != nil || framesDirectory != nil || dump != nil }
 
   init(arguments: [String]) {
     var i = 1
@@ -50,6 +52,8 @@ struct LaunchOptions {
       case "--from": from = size(value()) ?? from
       case "--to": to = size(value()) ?? to
       case "--count": count = max(1, Int(value() ?? "") ?? count)
+      case "--dump": dump = Int(value() ?? "").map { max(1, $0) }
+      case "--page": page = Int(value() ?? "").map { max(1, $0) }
       default: break
       }
       i += 1

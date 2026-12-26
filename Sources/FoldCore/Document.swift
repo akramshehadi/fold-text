@@ -20,10 +20,13 @@ public struct Sentence: Equatable, Sendable {
 public struct TextBlock: Equatable, Sendable {
   public let text: String
   public let isHeading: Bool
+  /// Outline depth of a heading, 1 being the highest; 0 when the source does not say.
+  public let level: Int
 
-  public init(text: String, isHeading: Bool = false) {
+  public init(text: String, isHeading: Bool = false, level: Int = 0) {
     self.text = text
     self.isHeading = isHeading
+    self.level = isHeading ? max(0, level) : 0
   }
 }
 

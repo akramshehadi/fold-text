@@ -88,4 +88,22 @@ final class LaunchOptionsTests: XCTestCase {
     let options = LaunchOptions(arguments: ["--welcome"])
     XCTAssertFalse(options.welcome)
   }
+
+  func testDumpTakesACountAndIsAutomated() {
+    let options = parse("--welcome", "--dump", "12")
+    XCTAssertEqual(options.dump, 12)
+    XCTAssertTrue(options.isAutomated)
+    XCTAssertNil(parse().dump)
+    XCTAssertNil(parse("--dump", "lots").dump)
+    XCTAssertNil(parse("--dump").dump)
+  }
+
+  func testPageIsOneBasedAndClampedAndRendersASnapshot() {
+    let options = parse("--open", "/tmp/a.txt", "--snapshot", "/tmp/a.png", "--page", "3")
+    XCTAssertEqual(options.page, 3)
+    XCTAssertEqual(parse("--page", "0").page, 1)
+    XCTAssertEqual(parse("--page", "-2").page, 1)
+    XCTAssertNil(parse("--page", "two").page)
+    XCTAssertNil(parse().page)
+  }
 }

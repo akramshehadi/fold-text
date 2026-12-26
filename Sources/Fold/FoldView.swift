@@ -16,6 +16,13 @@ final class FoldView: NSView {
     var pinned: Set<Int>
     var size: CGSize
     var style: FoldLayoutStyle
+    var mode: ReadingMode
+  }
+
+  private struct PaginationKey: Equatable {
+    var documentID: Int
+    var size: CGSize
+    var style: FoldLayoutStyle
   }
 
   let model: ReaderModel
@@ -32,6 +39,15 @@ final class FoldView: NSView {
   private var previousVisible = Set<Int>()
   private(set) var fresh: [Int: CFTimeInterval] = [:]
   private var fadeLink: CADisplayLink?
+  private(set) var mode: ReadingMode = .folded
+  private(set) var pageInfo: PageInfo?
+  private var pagination: Pagination?
+  private var paginationKey: PaginationKey?
+  private var transition: PageTransition?
+  var swipe = SwipeAccumulator()
+  var performHaptic: (NSHapticFeedbackManager.FeedbackPattern) -> Void = {
+    NSHapticFeedbackManager.defaultPerformer.perform($0, performanceTime: .now)
+  }
 
   var hoverMark: Int? { didSet { if hoverMark != oldValue { needsDisplay = true } } }
   var focusedMark: Int? { didSet { if focusedMark != oldValue { needsDisplay = true } } }
@@ -105,26 +121,46 @@ final class FoldView: NSView {
     guard let document = model.document, let fold = model.fold else {
       layout = nil
       layoutKey = nil
+      pageInfo = nil
       return nil
     }
+    if case .paged(let id, _) = mode, id != model.documentID { mode = .folded }
     var style = Preferences.shared.layoutStyle
     style.maxColumns = maxColumns
-    let key = LayoutKey(documentID: model.documentID, rankingRevision: model.rankingRevision, pinned: fold.pinned, size: bounds.size, style: style)
+    let paged = mode.isPaged
+    let key = LayoutKey(documentID: model.documentID, rankingRevision: paged ? 0 : model.rankingRevision,
+                        pinned: paged ? [] : fold.pinned, size: bounds.size, style: style, mode: mode)
     if key == layoutKey, let layout { return layout }
     if engineDocumentID != model.documentID {
       engine.setDocument(document.sentences)
       engineDocumentID = model.documentID
     }
     let continuesDocument = layoutKey?.documentID == key.documentID
-    let sameDocument = continuesDocument && layoutKey?.rankingRevision == key.rankingRevision
-    let previousK = layout?.k
+    let wasPaged = layoutKey?.mode.isPaged ?? false
     let start = DispatchTime.now().uptimeNanoseconds
+    if case .paged(_, let anchor) = mode {
+      guard let result = pagedLayout(anchor: anchor, style: style) else {
+        leavePaging()
+        return currentLayout()
+      }
+      lastLayoutMs = Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000
+      layoutKey = key
+      layout = result
+      trackVisibility(result, isContinuation: false)
+      if let focus = focusedMark, focus >= result.marks.count { focusedMark = nil }
+      if let hover = hoverMark, hover >= result.marks.count { hoverMark = nil }
+      window?.invalidateCursorRects(for: self)
+      return result
+    }
+    pageInfo = nil
+    let sameDocument = continuesDocument && !wasPaged && layoutKey?.rankingRevision == key.rankingRevision
+    let previousK = layout?.k
     let result = engine.layout(fold: fold, size: bounds.size, style: style, hint: sameDocument ? previousK : nil)
     lastLayoutMs = Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000
     let sizeChanged = layoutKey?.size != key.size
     layoutKey = key
     layout = result
-    trackVisibility(result, isContinuation: continuesDocument)
+    trackVisibility(result, isContinuation: continuesDocument && !wasPaged)
     if sameDocument, let previousK, previousK != result.k, sizeChanged {
       kDidChange(to: result.k, total: fold.count)
     }
@@ -132,6 +168,74 @@ final class FoldView: NSView {
     if let hover = hoverMark, hover >= result.marks.count { hoverMark = nil }
     window?.invalidateCursorRects(for: self)
     return result
+  }
+
+  /// The page holding `anchor`, or nil when the whole text fits on one page and paging has no purpose.
+  private func pagedLayout(anchor: Int, style: FoldLayoutStyle) -> FoldLayoutResult? {
+    let key = PaginationKey(documentID: model.documentID, size: bounds.size, style: style)
+    if key != paginationKey || pagination == nil {
+      pagination = engine.paginate(size: bounds.size, style: style)
+      paginationKey = key
+    }
+    guard let pagination, pagination.pageCount > 1 else { return nil }
+    let page = pagination.page(containing: anchor)
+    pageInfo = PageInfo(index: page, count: pagination.pageCount)
+    return engine.page(pagination.range(ofPage: page), size: bounds.size, style: style)
+  }
+
+  /// The page state once the layout is up to date; nil unless the text is being read a page at a time.
+  var pageState: PageInfo? {
+    _ = currentLayout()
+    return mode.isPaged ? pageInfo : nil
+  }
+
+  func enterPaging() {
+    guard model.document != nil, !mode.isPaged else { return }
+    let anchor = layout?.visible.first ?? 0
+    mode = .paged(documentID: model.documentID, firstSentence: anchor)
+    transition = nil
+    needsDisplay = true
+  }
+
+  func leavePaging() {
+    guard mode.isPaged else { return }
+    mode = .folded
+    pageInfo = nil
+    transition = nil
+    needsDisplay = true
+  }
+
+  /// Shows page `number` (1-based, clamped) at once, as the headless snapshot needs.
+  func showPage(number: Int) {
+    enterPaging()
+    guard let info = pageState, let pagination else { return }
+    let page = min(max(1, number), info.count) - 1
+    mode = .paged(documentID: model.documentID, firstSentence: pagination.range(ofPage: page).lowerBound)
+    needsDisplay = true
+  }
+
+  @discardableResult
+  func turnPage(_ turn: PageTurn) -> Bool {
+    guard let info = pageState, let pagination, case .paged(let id, _) = mode, let outgoing = layout else { return false }
+    let target = turn.target(from: info.index, pages: info.count)
+    guard target != info.index else {
+      if Preferences.shared.haptics { performHaptic(.generic) }
+      return false
+    }
+    let now = clock()
+    if let running = self.transition, !running.isFinished(at: now) {
+      transition = PageTransition(outgoing: nil, start: now - PageTransition.duration / 2)
+    } else if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+      transition = nil
+    } else {
+      transition = PageTransition(outgoing: outgoing, start: now)
+    }
+    mode = .paged(documentID: id, firstSentence: pagination.range(ofPage: target).lowerBound)
+    focusedMark = nil
+    needsDisplay = true
+    startFadingIfNeeded()
+    announce("page \(target + 1) of \(info.count)")
+    return true
   }
 
   private func trackVisibility(_ result: FoldLayoutResult, isContinuation: Bool) {
@@ -157,14 +261,18 @@ final class FoldView: NSView {
       let now = CACurrentMediaTime()
       if now - lastHaptic >= 0.04 {
         lastHaptic = now
-        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        performHaptic(.alignment)
       }
     }
+    announce("\(k) of \(total) sentences")
+  }
+
+  private func announce(_ text: String) {
     announceItem?.cancel()
     let item = DispatchWorkItem { [weak self] in
       guard let self else { return }
       NSAccessibility.post(element: self, notification: .announcementRequested, userInfo: [
-        .announcement: "\(k) of \(total) sentences",
+        .announcement: text,
         .priority: NSAccessibilityPriorityLevel.low.rawValue
       ])
     }
@@ -173,7 +281,7 @@ final class FoldView: NSView {
   }
 
   private func startFadingIfNeeded() {
-    guard !fresh.isEmpty, !usesInjectedClock, fadeLink == nil, window != nil else { return }
+    guard !fresh.isEmpty || transition != nil, !usesInjectedClock, fadeLink == nil, window != nil else { return }
     let link = displayLink(target: self, selector: #selector(fadeTick(_:)))
     link.add(to: .main, forMode: .common)
     fadeLink = link
@@ -187,8 +295,9 @@ final class FoldView: NSView {
   @objc private func fadeTick(_ link: CADisplayLink) {
     let now = clock()
     fresh = fresh.filter { now - $0.value < FoldView.fadeDuration }
+    if let running = transition, running.isFinished(at: now) { transition = nil }
     needsDisplay = true
-    if fresh.isEmpty { stopFading() }
+    if fresh.isEmpty, transition == nil { stopFading() }
   }
 
   private func inkColor(for index: Int, palette: Palette, now: CFTimeInterval) -> NSColor {
@@ -213,7 +322,14 @@ final class FoldView: NSView {
       drawMessage(message, suggestion, color: palette.ink, palette: palette)
     case .reading:
       guard let layout = currentLayout() else { return }
-      drawText(layout, in: context, palette: palette)
+      var shown = layout
+      var alpha: CGFloat = 1
+      if let running = transition {
+        let frame = running.frame(at: clock())
+        if frame.showsOutgoing, let outgoing = running.outgoing { shown = outgoing }
+        alpha = frame.alpha
+      }
+      drawText(shown, in: context, palette: palette, alpha: alpha)
       drawFooter(layout, palette: palette)
     }
     if isDropTargeted, model.document != nil {
@@ -224,9 +340,10 @@ final class FoldView: NSView {
     }
   }
 
-  private func drawText(_ layout: FoldLayoutResult, in context: CGContext, palette: Palette) {
+  private func drawText(_ layout: FoldLayoutResult, in context: CGContext, palette: Palette, alpha: CGFloat) {
     let now = clock()
     context.saveGState()
+    context.setAlpha(alpha)
     context.clip(to: layout.textArea.insetBy(dx: -3, dy: -3))
     context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
     for line in layout.lines {
@@ -299,6 +416,7 @@ final class FoldView: NSView {
   func footerText(for layout: FoldLayoutResult) -> String {
     if let flashText { return flashText }
     if let hover = hoverMark, hover < layout.marks.count { return FooterText.folded(layout.marks[hover].run.count) }
+    if mode.isPaged, let info = pageInfo { return FooterText.paged(page: info.number, of: info.count) }
     return FooterText.summary(shown: layout.k, of: model.document?.sentences.count ?? 0,
                               readingProgress: model.rankingReady ? nil : model.rankingProgress)
   }

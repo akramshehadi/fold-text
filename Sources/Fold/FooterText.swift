@@ -14,6 +14,10 @@ enum FooterText {
     return text
   }
 
+  static func paged(page: Int, of pages: Int) -> String {
+    "page \(page) of \(pages) \u{00B7} everything"
+  }
+
   static func reading(_ progress: Double) -> String {
     let percent = Int(min(1, max(0, progress)) * 100)
     return percent == 0 ? "reading\u{2026}" : "reading \(percent)%"

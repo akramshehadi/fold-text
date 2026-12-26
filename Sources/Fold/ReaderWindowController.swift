@@ -20,6 +20,7 @@ final class ReaderWindowController: NSWindowController, NSWindowDelegate, NSMenu
   private var loadToken = 0
   private let plannerEngine = FoldLayoutEngine()
   private var plannerDocumentID = -1
+  private var sizeBeforeLiveResize: CGSize?
 
   init(contentSize: NSSize) {
     let window = NSWindow(contentRect: NSRect(origin: .zero, size: contentSize),
@@ -230,6 +231,7 @@ final class ReaderWindowController: NSWindowController, NSWindowDelegate, NSMenu
   }
 
   @objc func refoldEverything(_ sender: Any?) {
+    foldView.leavePaging()
     setPinned([], actionName: "Fold Everything Back")
   }
 
@@ -243,8 +245,21 @@ final class ReaderWindowController: NSWindowController, NSWindowDelegate, NSMenu
     style.maxColumns = foldView.maxColumns
     let visible = (window.screen ?? NSScreen.main)?.visibleFrame.size ?? CGSize(width: 1440, height: 900)
     let chrome = windowChrome
-    return WindowPlanner(engine: plannerEngine, fold: fold, style: style,
-                         bounds: CGSize(width: visible.width - chrome.width, height: visible.height - chrome.height))
+    let bounds = window.styleMask.contains(.fullScreen)
+      ? contentSize
+      : CGSize(width: visible.width - chrome.width, height: visible.height - chrome.height)
+    return WindowPlanner(engine: plannerEngine, fold: fold, style: style, bounds: bounds)
+  }
+
+  private func present(_ plan: WindowPlanner.Everything) {
+    switch plan {
+    case .fits(let size):
+      foldView.leavePaging()
+      move(toContent: size)
+    case .pages(let size):
+      move(toContent: size)
+      foldView.enterPaging()
+    }
   }
 
   private func move(toContent size: CGSize) {
@@ -268,13 +283,18 @@ final class ReaderWindowController: NSWindowController, NSWindowDelegate, NSMenu
   private var currentK: Int { foldView.currentLayout()?.k ?? 0 }
 
   @objc func unfoldStep(_ sender: Any?) {
-    guard let n = model.document?.sentences.count, let planner = planner() else { return }
+    guard let n = model.document?.sentences.count, let planner = planner(), foldView.pageState == nil else { return }
     let k = currentK
     let target = min(n, max(k + 1, Int((Double(k) * 1.5).rounded(.up))))
-    move(toContent: planner.growing(to: target, from: contentSize))
+    if target >= n {
+      present(planner.everything(startingAt: contentSize.width, atLeast: contentSize.height))
+    } else {
+      move(toContent: planner.growing(to: target, from: contentSize))
+    }
   }
 
   @objc func foldStep(_ sender: Any?) {
+    foldView.leavePaging()
     guard let planner = planner() else { return }
     let k = currentK
     let target = max(1, min(k - 1, Int((Double(k) / 1.5).rounded(.down))))
@@ -282,20 +302,25 @@ final class ReaderWindowController: NSWindowController, NSWindowDelegate, NSMenu
   }
 
   @objc func showOneSentence(_ sender: Any?) {
+    foldView.leavePaging()
     guard let planner = planner() else { return }
     move(toContent: planner.oneSentence())
   }
 
   @objc func showGist(_ sender: Any?) {
+    foldView.leavePaging()
     guard let n = model.document?.sentences.count, let planner = planner() else { return }
     let target = min(n, max(3, Int((Double(n) * 0.12).rounded())))
     move(toContent: planner.exactly(target, startingAt: 620))
   }
 
   @objc func showEverything(_ sender: Any?) {
-    guard let n = model.document?.sentences.count, let planner = planner() else { return }
-    move(toContent: planner.exactly(n, startingAt: contentSize.width))
+    guard let planner = planner() else { return }
+    present(planner.everything(startingAt: contentSize.width, atLeast: FoldLayoutMetrics.minWindow.height))
   }
+
+  @objc func nextPage(_ sender: Any?) { foldView.turnPage(.next) }
+  @objc func previousPage(_ sender: Any?) { foldView.turnPage(.previous) }
 
   // MARK: Output
 
@@ -350,11 +375,13 @@ final class ReaderWindowController: NSWindowController, NSWindowDelegate, NSMenu
       return hasDocument
     case #selector(unfoldStep(_:)):
       guard let n = model.document?.sentences.count else { return false }
-      return currentK < n
+      return foldView.pageState == nil && currentK < n
     case #selector(foldStep(_:)):
-      return hasDocument && currentK > 1
+      return hasDocument && (foldView.pageState != nil || currentK > 1)
     case #selector(refoldEverything(_:)):
-      return !model.pinned.isEmpty
+      return !model.pinned.isEmpty || foldView.pageState != nil
+    case #selector(nextPage(_:)), #selector(previousPage(_:)):
+      return foldView.pageState != nil
     case #selector(paste(_:)):
       return ReaderWindowController.canIngest(NSPasteboard.general)
     case #selector(undo(_:)):
@@ -372,6 +399,7 @@ final class ReaderWindowController: NSWindowController, NSWindowDelegate, NSMenu
 
   func windowWillStartLiveResize(_ notification: Notification) {
     spring.cancel()
+    sizeBeforeLiveResize = contentSize
   }
 
   func windowWillMove(_ notification: Notification) {
@@ -383,6 +411,10 @@ final class ReaderWindowController: NSWindowController, NSWindowDelegate, NSMenu
   }
 
   func windowDidEndLiveResize(_ notification: Notification) {
+    if let before = sizeBeforeLiveResize, contentSize.width < before.width - 0.5 || contentSize.height < before.height - 0.5 {
+      foldView.leavePaging()
+    }
+    sizeBeforeLiveResize = nil
     host?.readerDidChange(self)
   }
 

@@ -37,6 +37,9 @@ Vermilion is the proof reader's ink. It appears only where the text has just cha
 - Footer left: `12 of 52 · 23%`. Footer right: the gauge, one tick per sentence, tall for shown, short for folded, vermilion for just arrived. The gauge is the whole document seen from far away.
 - The title bar is transparent and empty. The paper runs to the edge of the window.
 
+## Pages
+Everything always shows everything. When the whole text does not fit the largest window the screen allows, the text turns pages. Space, the right arrow or a two-finger swipe goes forward. Shift Space or the left arrow goes back. A page starts at a sentence and ends at a sentence. The footer reads `page 2 of 3 · everything` and the gauge lights the span on the page. The turn is a short cross fade, about 0.18 s, with no slide, because paper does not slide. Dragging the window smaller leaves the pages and folds the text again. There is still no scroll bar. A page is a fixed thing and a scroll position is not.
+
 ## Motion
 - Sentences never slide. They appear in place in vermilion and fade to ink over 0.7 s with an ease out. Text that was already there reflows instantly, as text does in any window.
 - Keyboard steps move the window frame on a critically damped spring (response 0.32 s). A new key press retargets the spring mid flight. Dragging the window always wins.

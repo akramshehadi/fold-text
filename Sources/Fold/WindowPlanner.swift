@@ -76,6 +76,20 @@ struct WindowPlanner {
     return candidates.first { fit($0) == 1 } ?? minimum
   }
 
+  enum Everything: Equatable {
+    /// The whole text fits at once in a window of this size.
+    case fits(CGSize)
+    /// It does not fit any window the bounds allow; this is the largest one, and the text turns pages in it.
+    case pages(CGSize)
+  }
+
+  func everything(startingAt width: CGFloat, atLeast height: CGFloat) -> Everything {
+    let goal = max(1, fold.count)
+    if let found = comfortable(goal: goal, width: width, atLeast: height) { return .fits(found) }
+    let widest = WindowPlanner.columnWidths().last { $0 <= bounds.width } ?? width
+    return .pages(CGSize(width: max(width, widest), height: bounds.height))
+  }
+
   func exactly(_ target: Int, startingAt width: CGFloat) -> CGSize {
     let goal = min(max(target, 1), fold.count)
     if let found = comfortable(goal: goal, width: width, atLeast: minimum.height) { return found }
