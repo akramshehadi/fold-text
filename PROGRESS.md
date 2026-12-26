@@ -28,3 +28,13 @@ Phase 1: write 30+ raw ideas in IDEAS.md, shortlist 6, search for prior art.
 
 ## Known issues
 None yet.
+
+
+## Phase 1: done (2026-12-25)
+- IDEAS.md (40 ideas, shortlist of 6), UNIQUENESS.md (search evidence, prototype comparison).
+- Prototypes in scratch/proto-fold and scratch/proto-synth, both launched and judged.
+- Chosen idea: **Fold**. Window size is the level of detail of a text.
+- Workarounds learned: swiftc needs `-module-cache-path build/mc`; NLEmbedding only loads outside the sandbox; launch apps by starting the binary unsandboxed in the background, then drive with computer-use app_* tools.
+
+## Next
+Phase 2: DESIGN.md brief, three rendered visual directions, pick one, icon.
