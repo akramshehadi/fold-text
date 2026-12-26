@@ -65,6 +65,47 @@ final class FreshSentenceTests: XCTestCase {
     XCTAssertTrue(view.fresh.isEmpty)
   }
 
+  private let large = CGSize(width: 760, height: 620)
+  private let small = CGSize(width: 760, height: 300)
+
+  private func settledView(clock: @escaping () -> CFTimeInterval) throws -> FoldView {
+    let model = ReaderModel { doc, _ in Ranker.leadRanking(doc) }
+    let view = makeView(model: model)
+    view.setFrameSize(large)
+    view.clock = clock
+    model.show(document, title: nil, source: .text)
+    _ = view.currentLayout()
+    waitUntilSettled(model)
+    _ = view.currentLayout()
+    return view
+  }
+
+  func testSentencesThatLeaveAndComeStraightBackAreNotFresh() throws {
+    try XCTSkipIf(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, "Reduce Motion is on")
+    var time: CFTimeInterval = 5
+    let view = try settledView { time }
+    view.setFrameSize(small)
+    _ = view.currentLayout()
+    time = 5.3
+    view.setFrameSize(large)
+    _ = view.currentLayout()
+    XCTAssertTrue(view.fresh.isEmpty, "a window that dips and springs back must not flash old text red")
+  }
+
+  func testSentencesThatComeBackLaterAreFresh() throws {
+    try XCTSkipIf(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, "Reduce Motion is on")
+    var time: CFTimeInterval = 5
+    let view = try settledView { time }
+    view.setFrameSize(small)
+    _ = view.currentLayout()
+    let folded = try XCTUnwrap(view.currentLayout()).k
+    time = 8
+    view.setFrameSize(large)
+    let unfolded = try XCTUnwrap(view.currentLayout()).k
+    XCTAssertLessThan(folded, unfolded)
+    XCTAssertFalse(view.fresh.isEmpty)
+  }
+
   func testFooterReadsProgressWhileRankingAndSettlesWhenDone() throws {
     let gate = DispatchSemaphore(value: 0)
     let model = ReaderModel { document, progress in

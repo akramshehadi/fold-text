@@ -71,3 +71,9 @@ Done: batch 2 committed as `f59ff8e` (paging, web cleanup). Batch 3 fixes issues
 Verified live in round 2: paging keys and menu on a 5370 sentence text, bad host error state, Edit menu contents, Help not duplicating the welcome, cascade, The Gist cap.
 
 Next: round 3 (light mode live, `--frames` sequences, shrink out of paged mode, relaunch restore, idle CPU and memory, rapid input), then the designer and first-time-user reviews, rounds 4 and 5, then DELIVER (README, screenshots/, clean checkout build).
+
+## Update, Phase 4 round 3
+
+Done: resize frame sequences (k monotonic 1 to 38, layout under 8 ms on the welcome text, 40 ms worst case on a 99 sentence article), idle CPU 0.0% and 139 MB with a 5370 sentence text, every edge-case file, light and dark live, fold mark click, undo and redo, quit and relaunch restore (same document and frame). Issues 22 to 25 found and fixed. 213 tests pass.
+
+Next: round 4 (designer's ten weakest details, first-time user pass), round 5 (full regression), then DELIVER.

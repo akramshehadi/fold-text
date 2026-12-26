@@ -2,9 +2,11 @@ import Foundation
 
 enum FooterText {
   /// `readingProgress` is nil once the ranking is final.
-  static func summary(shown k: Int, of total: Int, readingProgress: Double?) -> String {
+  static func summary(shown k: Int, of total: Int, readingProgress: Double?, cutShort: Bool = false) -> String {
     var text: String
-    if k >= total {
+    if cutShort {
+      text = "cut short \u{00B7} widen the window"
+    } else if k >= total {
       text = "everything \u{00B7} \(total) \(total == 1 ? "sentence" : "sentences")"
     } else {
       let percent = max(1, Int((Double(k) / Double(max(1, total)) * 100).rounded()))

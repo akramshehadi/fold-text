@@ -144,7 +144,7 @@ final class FoldLayoutTests: XCTestCase {
     for line in small.lines { XCTAssertTrue(area.contains(line.rect)) }
 
     let (engine2, _, fold2) = prepare(Array(repeating: "word", count: 60).joined(separator: " ") + ".")
-    let medium = engine2.layout(fold: fold2, size: CGSize(width: 420, height: 170), style: style)
+    let medium = engine2.layout(fold: fold2, size: CGSize(width: 420, height: 176), style: style)
     XCTAssertEqual(medium.k, 1)
     XCTAssertFalse(medium.truncated)
     XCTAssertLessThan(medium.fontSize, style.bodySize)
@@ -199,7 +199,7 @@ final class FoldLayoutTests: XCTestCase {
     XCTAssertEqual(base.chrome, 1)
     let mid = FoldLayoutMetrics.insets(scale: 2)
     XCTAssertEqual(mid.margin, 72)
-    XCTAssertEqual(mid.footer, 68)
+    XCTAssertEqual(mid.footer, 2 * FoldLayoutMetrics.footer)
     XCTAssertGreaterThan(mid.chrome, 1)
     XCTAssertLessThan(mid.chrome, mid.band)
     let huge = FoldLayoutMetrics.insets(scale: 64.0 / 17)
@@ -224,7 +224,7 @@ final class FoldLayoutTests: XCTestCase {
     let body = engine.layout(fold: fold, size: CGSize(width: 1200, height: 800), style: style)
     XCTAssertFalse(body.isDisplay)
     XCTAssertEqual(body.insets, FoldLayoutMetrics.insets(scale: 1))
-    XCTAssertEqual(body.textArea, CGRect(x: 36, y: 40, width: 1200 - 72, height: 800 - 40 - 34))
+    XCTAssertEqual(body.textArea, CGRect(x: 36, y: 40, width: 1200 - 72, height: 800 - 40 - FoldLayoutMetrics.footer))
   }
 
   func testBiggerBodySizeShowsFewerSentences() throws {

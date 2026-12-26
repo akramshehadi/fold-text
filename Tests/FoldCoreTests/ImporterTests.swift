@@ -134,8 +134,8 @@ final class ImporterTests: XCTestCase {
     XCTAssertThrowsError(try TextImporter.load(url: Fixtures.url("binary.txt"))) { error in
       guard case ImportError.notText = error else { return XCTFail("wrong error \(error)") }
       let message = (error as? LocalizedError)?.errorDescription
-      XCTAssertEqual(message, "This file doesn't contain readable text.")
-      XCTAssertFalse(message?.contains("can't open") ?? true)
+      XCTAssertEqual(message, "This file doesn\u{2019}t contain readable text.")
+      XCTAssertFalse(message?.contains("can\u{2019}t open") ?? true)
     }
   }
 

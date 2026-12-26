@@ -50,7 +50,7 @@ public enum Typeface: String, CaseIterable, Sendable {
 public enum FoldLayoutMetrics {
   public static let margin: CGFloat = 36
   public static let top: CGFloat = 40
-  public static let footer: CGFloat = 34
+  public static let footer: CGFloat = 40
   public static let measure: CGFloat = 360
   public static let gutter: CGFloat = 30
   public static let maxSingleColumn: CGFloat = 560

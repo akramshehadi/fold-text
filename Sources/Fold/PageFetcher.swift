@@ -89,7 +89,7 @@ enum PageFetcher {
   }
 
   private static func noText(_ host: String) -> Failure {
-    Failure(message: "Fold couldn't find an article on \(host).", suggestion: "Select the text on the page, copy it, and paste it into Fold.")
+    Failure(message: "Fold couldn\u{2019}t find an article on \(host).", suggestion: "Select the text on the page, copy it, and paste it into Fold.")
   }
 
   private static let suggestsPlainHTTPOnly: Set<URLError.Code> = [.cannotConnectToHost, .networkConnectionLost, .secureConnectionFailed, .cannotLoadFromNetwork]

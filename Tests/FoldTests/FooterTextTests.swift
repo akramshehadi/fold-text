@@ -41,4 +41,8 @@ final class FooterTextTests: XCTestCase {
     XCTAssertEqual(FooterText.folded(1), "1 sentence folded here \u{00B7} click to unfold")
     XCTAssertEqual(FooterText.folded(4), "4 sentences folded here \u{00B7} click to unfold")
   }
+
+  func testACutSentenceSaysSoInsteadOfClaimingEverything() {
+    XCTAssertEqual(FooterText.summary(shown: 1, of: 1, readingProgress: nil, cutShort: true), "cut short \u{00B7} widen the window")
+  }
 }

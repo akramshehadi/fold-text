@@ -37,6 +37,9 @@ final class FoldView: NSView {
   private var engineDocumentID = -1
   private var layoutKey: LayoutKey?
   private var previousVisible = Set<Int>()
+  /// When each sentence last left the page. One that returns within `returnGrace` is not news.
+  private var departed: [Int: CFTimeInterval] = [:]
+  static let returnGrace: CFTimeInterval = 0.6
   private(set) var fresh: [Int: CFTimeInterval] = [:]
   private var fadeLink: CADisplayLink?
   private(set) var mode: ReadingMode = .folded
@@ -243,12 +246,15 @@ final class FoldView: NSView {
     defer { previousVisible = now }
     guard isContinuation else {
       fresh.removeAll()
+      departed.removeAll()
       return
     }
     fresh = fresh.filter { now.contains($0.key) }
-    guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
     let stamp = clock()
-    for index in now.subtracting(previousVisible) { fresh[index] = stamp }
+    departed = departed.filter { stamp - $0.value < FoldView.returnGrace }
+    for index in previousVisible.subtracting(now) { departed[index] = stamp }
+    guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+    for index in now.subtracting(previousVisible) where departed[index] == nil { fresh[index] = stamp }
     startFadingIfNeeded()
   }
 
@@ -418,7 +424,8 @@ final class FoldView: NSView {
     if let hover = hoverMark, hover < layout.marks.count { return FooterText.folded(layout.marks[hover].run.count) }
     if mode.isPaged, let info = pageInfo { return FooterText.paged(page: info.number, of: info.count) }
     return FooterText.summary(shown: layout.k, of: model.document?.sentences.count ?? 0,
-                              readingProgress: model.rankingReady ? nil : model.rankingProgress)
+                              readingProgress: model.rankingReady ? nil : model.rankingProgress,
+                              cutShort: layout.truncated)
   }
 
   private func drawFooter(_ layout: FoldLayoutResult, palette: Palette) {
