@@ -423,16 +423,17 @@ final class FoldView: NSView {
 
   private func drawFooter(_ layout: FoldLayoutResult, palette: Palette) {
     let text = footerText(for: layout)
-    let attributes = Chrome.attributes(color: hoverMark != nil ? palette.vermilion : palette.chrome)
+    let insets = layout.insets
+    let attributes = Chrome.attributes(color: hoverMark != nil ? palette.vermilion : palette.chrome, scale: insets.chrome)
     let label = NSAttributedString(string: text, attributes: attributes)
     let labelWidth = ceil(label.size().width)
-    let margin = FoldLayoutMetrics.margin
+    let margin = insets.margin
     guard bounds.width > margin * 2 + 20 else { return }
     let maxLabel = bounds.width - 2 * margin
-    withClip(NSRect(x: margin, y: bounds.height - FoldLayoutMetrics.footer, width: maxLabel, height: FoldLayoutMetrics.footer)) {
-      label.draw(at: NSPoint(x: margin, y: bounds.height - 27))
+    withClip(NSRect(x: margin, y: bounds.height - insets.footer, width: maxLabel, height: insets.footer)) {
+      label.draw(at: NSPoint(x: margin, y: bounds.height - 15 * insets.band - 12 * insets.chrome))
     }
-    drawGauge(layout, palette: palette, leftEdge: margin + labelWidth + 24)
+    drawGauge(layout, palette: palette, leftEdge: margin + labelWidth + 24 * insets.chrome)
   }
 
   private func withClip(_ clip: NSRect, _ body: () -> Void) {
@@ -445,15 +446,16 @@ final class FoldView: NSView {
   private func drawGauge(_ layout: FoldLayoutResult, palette: Palette, leftEdge: CGFloat) {
     let n = model.document?.sentences.count ?? 0
     guard n > 0 else { return }
-    let right = bounds.width - FoldLayoutMetrics.margin
+    let insets = layout.insets
+    let right = bounds.width - insets.margin
     let available = min(bounds.width * 0.45, right - leftEdge)
-    guard available >= 12 else { return }
-    let gap: CGFloat = 1.5
-    let buckets = min(n, max(1, Int((available + gap) / (1.5 + gap))))
-    let tickWidth = min(3, max(1.5, (available + gap) / CGFloat(buckets) - gap))
+    guard available >= 12 * insets.chrome else { return }
+    let gap = 1.5 * insets.chrome
+    let buckets = min(n, max(1, Int((available + gap) / (1.5 * insets.chrome + gap))))
+    let tickWidth = min(3 * insets.chrome, max(1.5 * insets.chrome, (available + gap) / CGFloat(buckets) - gap))
     let total = CGFloat(buckets) * (tickWidth + gap) - gap
     let visible = Set(layout.visible)
-    let baseline = bounds.height - 17
+    let baseline = bounds.height - (15 * insets.band + 2 * insets.chrome)
     var x = right - total
     for bucket in 0..<buckets {
       let lower = bucket * n / buckets
@@ -464,7 +466,7 @@ final class FoldView: NSView {
         if visible.contains(index) { shown = true }
         if fresh[index] != nil { isFresh = true }
       }
-      let height: CGFloat = shown ? 10 : 4
+      let height: CGFloat = (shown ? 10 : 4) * insets.chrome
       (isFresh ? palette.vermilion : (shown ? palette.ink : palette.chrome)).setFill()
       NSRect(x: x, y: baseline - height, width: tickWidth, height: height).fill()
       x += tickWidth + gap

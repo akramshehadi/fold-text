@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreText
 import XCTest
 @testable import FoldCore
 
@@ -147,6 +148,83 @@ final class FoldLayoutTests: XCTestCase {
     XCTAssertEqual(medium.k, 1)
     XCTAssertFalse(medium.truncated)
     XCTAssertLessThan(medium.fontSize, style.bodySize)
+  }
+
+  /// The text kept on the cut last line, rebuilt from the glyph count (the sentence has no ligatures or marks).
+  private func keptCharacters(_ result: FoldLayoutResult) -> Int {
+    let earlier = result.lines.dropLast().reduce(0) { $0 + CTLineGetStringRange($1.line).length }
+    return earlier + CTLineGetGlyphCount(result.lines[result.lines.count - 1].line) - 1
+  }
+
+  private func assertCutAtWordBoundary(_ result: FoldLayoutResult, text: String, _ label: String) {
+    XCTAssertTrue(result.truncated, label)
+    let kept = keptCharacters(result)
+    XCTAssertGreaterThan(kept, 0, label)
+    XCTAssertLessThan(kept, text.count, label)
+    let characters = Array(text)
+    XCTAssertEqual(characters[kept], " ", "\(label): cut inside a word after \(String(characters[0..<kept]).suffix(12))")
+    XCTAssertNotEqual(characters[kept - 1], " ", label)
+    let area = result.textArea.insetBy(dx: -0.5, dy: -0.5)
+    for line in result.lines { XCTAssertTrue(area.contains(line.rect), label) }
+  }
+
+  func testTruncationEndsOnAWholeWord() {
+    let text = "In 1967 Ted Nelson described a kind of writing he called stretchtext and for half a century almost nobody built it anywhere at all."
+    let (engine, _, fold) = prepare(text)
+    var checked = 0
+    for size in [CGSize(width: 200, height: 120), CGSize(width: 260, height: 150), CGSize(width: 230, height: 110), CGSize(width: 215, height: 100)] {
+      let result = engine.layout(fold: fold, size: size, style: style)
+      guard result.truncated else { continue }
+      checked += 1
+      assertCutAtWordBoundary(result, text: text, "\(size)")
+    }
+    XCTAssertGreaterThan(checked, 0)
+  }
+
+  func testTruncationCutsInsideAWordOnlyWhenOneWordIsWiderThanTheColumn() {
+    let (engine, _, fold) = prepare(Array(repeating: "Pneumonoultramicroscopicsilicovolcanoconiosis", count: 8).joined(separator: " ") + ".")
+    let result = engine.layout(fold: fold, size: CGSize(width: 150, height: 130), style: style)
+    XCTAssertTrue(result.truncated)
+    XCTAssertEqual(result.k, 1)
+    let area = result.textArea.insetBy(dx: -0.5, dy: -0.5)
+    for line in result.lines { XCTAssertTrue(area.contains(line.rect)) }
+  }
+
+  func testInsetsAreBodySizedAtBodySizeAndGrowWithDisplayScale() {
+    let base = FoldLayoutMetrics.insets(scale: 1)
+    XCTAssertEqual(base.margin, FoldLayoutMetrics.margin)
+    XCTAssertEqual(base.top, FoldLayoutMetrics.top)
+    XCTAssertEqual(base.footer, FoldLayoutMetrics.footer)
+    XCTAssertEqual(base.gutter, FoldLayoutMetrics.gutter)
+    XCTAssertEqual(base.chrome, 1)
+    let mid = FoldLayoutMetrics.insets(scale: 2)
+    XCTAssertEqual(mid.margin, 72)
+    XCTAssertEqual(mid.footer, 68)
+    XCTAssertGreaterThan(mid.chrome, 1)
+    XCTAssertLessThan(mid.chrome, mid.band)
+    let huge = FoldLayoutMetrics.insets(scale: 64.0 / 17)
+    XCTAssertEqual(huge.margin, 3 * FoldLayoutMetrics.margin)
+    XCTAssertEqual(huge.top, 3 * FoldLayoutMetrics.top)
+    XCTAssertEqual(huge.chrome, FoldLayoutMetrics.maxChromeScale)
+    XCTAssertEqual(FoldLayoutMetrics.insets(scale: 0.4), base)
+    XCTAssertEqual(FoldLayoutMetrics.insets(scale: .nan), base)
+  }
+
+  func testDisplayTypeGetsProportionalMarginsAndBodyTypeKeepsTheOriginalOnes() throws {
+    let (engine, _, fold) = try sample()
+    let wide = engine.layout(fold: fold, size: CGSize(width: 3440, height: 1440), style: style)
+    XCTAssertTrue(wide.isDisplay)
+    XCTAssertGreaterThan(wide.fontSize, 30)
+    XCTAssertEqual(wide.insets, FoldLayoutMetrics.insets(scale: wide.fontSize / style.bodySize))
+    XCTAssertGreaterThan(wide.insets.margin, 2 * FoldLayoutMetrics.margin)
+    XCTAssertEqual(wide.textArea.minX, wide.insets.margin)
+    XCTAssertEqual(wide.textArea.minY, wide.insets.top)
+    XCTAssertEqual(wide.textArea.maxY, 1440 - wide.insets.footer, accuracy: 0.001)
+
+    let body = engine.layout(fold: fold, size: CGSize(width: 1200, height: 800), style: style)
+    XCTAssertFalse(body.isDisplay)
+    XCTAssertEqual(body.insets, FoldLayoutMetrics.insets(scale: 1))
+    XCTAssertEqual(body.textArea, CGRect(x: 36, y: 40, width: 1200 - 72, height: 800 - 40 - 34))
   }
 
   func testBiggerBodySizeShowsFewerSentences() throws {

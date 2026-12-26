@@ -63,3 +63,11 @@ In progress (implementer subagent, batch 2): issue 8 web page cleanup, prose pri
 Next: review and verify batch 2, retest live, commit. Then rounds 2 to 5: light mode, tiny and huge windows, `--frames` sequences, export, copy, paste, drag and drop, full screen, relaunch restore, idle CPU and memory, the designer review and the first-time-user review. Then DELIVER.
 
 Known limits for NEEDS_HUMAN.md: Edit > Copy cannot be driven by the test tools, corner drag by hand, haptic feel, VoiceOver, Services, sleep and wake.
+
+## Update, Phase 4 round 2 (2026-12-25 night)
+
+Done: batch 2 committed as `f59ff8e` (paging, web cleanup). Batch 3 fixes issues 15 to 21 (display-scale margins, word truncation, welcome routing and cascade, Edit menu, welcome text, gist cap, symbol fallback). 210 tests pass. All retested headless or live, see ISSUES.md.
+
+Verified live in round 2: paging keys and menu on a 5370 sentence text, bad host error state, Edit menu contents, Help not duplicating the welcome, cascade, The Gist cap.
+
+Next: round 3 (light mode live, `--frames` sequences, shrink out of paged mode, relaunch restore, idle CPU and memory, rapid input), then the designer and first-time-user reviews, rounds 4 and 5, then DELIVER (README, screenshots/, clean checkout build).

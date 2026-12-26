@@ -22,13 +22,21 @@ public enum Typeface: String, CaseIterable, Sendable {
   public static var available: [Typeface] { allCases.filter(\.isAvailable) }
 
   public func font(size: CGFloat, weight: NSFont.Weight) -> NSFont {
+    let font = designed(size: size, weight: weight)
+    // Symbols the face lacks (⌘, arrows) come from the system face, whose line metrics match, so they do not push lines apart.
+    let fallback = NSFont.systemFont(ofSize: size, weight: weight).fontDescriptor
+    let descriptor = font.fontDescriptor.addingAttributes([.cascadeList: [fallback]])
+    return NSFont(descriptor: descriptor, size: size) ?? font
+  }
+
+  private func designed(size: CGFloat, weight: NSFont.Weight) -> NSFont {
     switch self {
     case .sanFrancisco:
       return NSFont.systemFont(ofSize: size, weight: weight)
     case .charter:
       let name = weight >= .semibold ? "Charter-Bold" : "Charter-Roman"
       if let font = NSFont(name: name, size: size) { return font }
-      return Typeface.newYork.font(size: size, weight: weight)
+      return Typeface.newYork.designed(size: size, weight: weight)
     case .newYork:
       let base = NSFont.systemFont(ofSize: size, weight: weight)
       if let descriptor = base.fontDescriptor.withDesign(.serif), let serif = NSFont(descriptor: descriptor, size: size) {
@@ -49,6 +57,33 @@ public enum FoldLayoutMetrics {
   public static let maxDisplaySize: CGFloat = 64
   public static let minTextSize: CGFloat = 11
   public static let minWindow = CGSize(width: 260, height: 150)
+
+  public static let maxInsetScale: CGFloat = 3
+  public static let maxChromeScale: CGFloat = 1.4
+
+  /// Margins, top inset, gutter and footer band at a display scale (font size over body size). They grow with
+  /// the type up to `maxInsetScale`; the footer text grows more gently, up to `maxChromeScale`.
+  public struct Insets: Equatable, Sendable {
+    public let margin: CGFloat
+    public let top: CGFloat
+    public let footer: CGFloat
+    public let gutter: CGFloat
+    public let chrome: CGFloat
+    public let band: CGFloat
+
+    public init(scale: CGFloat) {
+      let s = scale.isFinite ? max(1, scale) : 1
+      let band = min(s, FoldLayoutMetrics.maxInsetScale)
+      self.band = band
+      margin = FoldLayoutMetrics.margin * band
+      top = FoldLayoutMetrics.top * band
+      footer = FoldLayoutMetrics.footer * band
+      gutter = FoldLayoutMetrics.gutter * band
+      chrome = min(FoldLayoutMetrics.maxChromeScale, 1 + (s - 1) * 0.3)
+    }
+  }
+
+  public static func insets(scale: CGFloat) -> Insets { Insets(scale: scale) }
 
   public static func width(forColumns count: Int, scale: CGFloat = 1) -> CGFloat {
     let n = CGFloat(max(1, count))
@@ -104,6 +139,7 @@ public struct FoldLayoutResult {
   public var isDisplay: Bool
   public var truncated: Bool
   public var textArea: CGRect
+  public var insets: FoldLayoutMetrics.Insets
   public var columnRects: [CGRect]
   public var lines: [FoldLayoutLine]
   public var marks: [FoldLayoutMark]
@@ -112,7 +148,7 @@ public struct FoldLayoutResult {
   public var columnCount: Int { Set(lines.map(\.column)).count }
 
   public static func empty(textArea: CGRect = .zero) -> FoldLayoutResult {
-    FoldLayoutResult(k: 0, visible: [], hiddenRuns: [], fontSize: 0, isDisplay: false, truncated: false, textArea: textArea, columnRects: [], lines: [], marks: [], sentences: [])
+    FoldLayoutResult(k: 0, visible: [], hiddenRuns: [], fontSize: 0, isDisplay: false, truncated: false, textArea: textArea, insets: FoldLayoutMetrics.insets(scale: 1), columnRects: [], lines: [], marks: [], sentences: [])
   }
 }
 
@@ -152,25 +188,34 @@ public final class FoldLayoutEngine {
       let tracking = FoldLayoutEngine.tracking(size)
       let fromContext = NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String)
 
+      let bodyFont = typeface.font(size: size, weight: display ? .medium : .regular)
+      let headingFont = typeface.font(size: size * 0.96, weight: .semibold)
+      // Pinned so a fallback glyph (⌘, emoji, CJK) cannot make its line taller than its neighbours.
+      let natural = { (font: CTFont) in CTFontGetAscent(font) + CTFontGetDescent(font) + CTFontGetLeading(font) }
+
       let body = NSMutableParagraphStyle()
       body.lineSpacing = lineSpacing
+      body.minimumLineHeight = natural(bodyFont)
+      body.maximumLineHeight = natural(bodyFont)
       body.paragraphSpacing = line * 0.7
       body.lineBreakMode = .byWordWrapping
 
       let heading = NSMutableParagraphStyle()
       heading.lineSpacing = lineSpacing
+      heading.minimumLineHeight = natural(headingFont)
+      heading.maximumLineHeight = natural(headingFont)
       heading.paragraphSpacing = line * 0.35
       heading.paragraphSpacingBefore = line * 0.6
       heading.lineBreakMode = .byWordWrapping
 
       bodyAttributes = [
-        .font: typeface.font(size: size, weight: display ? .medium : .regular),
+        .font: bodyFont,
         .paragraphStyle: body,
         .kern: tracking,
         fromContext: true
       ]
       headingAttributes = [
-        .font: typeface.font(size: size * 0.96, weight: .semibold),
+        .font: headingFont,
         .paragraphStyle: heading,
         .kern: tracking,
         fromContext: true
@@ -199,23 +244,26 @@ public final class FoldLayoutEngine {
 
   private struct Geometry {
     let textArea: CGRect
+    let insets: FoldLayoutMetrics.Insets
     let columns: [CGRect]
 
     init?(size: CGSize, scale: CGFloat, maxColumns: Int) {
       let m = FoldLayoutMetrics.self
+      let i = FoldLayoutMetrics.insets(scale: scale)
       guard size.width.isFinite, size.height.isFinite else { return nil }
-      let w = size.width - 2 * m.margin
-      let h = size.height - m.top - m.footer
+      let w = size.width - 2 * i.margin
+      let h = size.height - i.top - i.footer
       guard w >= 40, h >= 20 else { return nil }
       let measure = m.measure * scale
-      var n = max(1, Int(((w + m.gutter) / (measure + m.gutter)).rounded(.down)))
+      var n = max(1, Int(((w + i.gutter) / (measure + i.gutter)).rounded(.down)))
       n = min(n, maxColumns)
-      var columnWidth = (w - CGFloat(n - 1) * m.gutter) / CGFloat(n)
+      var columnWidth = (w - CGFloat(n - 1) * i.gutter) / CGFloat(n)
       columnWidth = min(columnWidth, m.maxSingleColumn * scale)
-      let block = columnWidth * CGFloat(n) + m.gutter * CGFloat(n - 1)
-      let x0 = m.margin + (w - block) / 2
-      textArea = CGRect(x: m.margin, y: m.top, width: w, height: h)
-      columns = (0..<n).map { CGRect(x: x0 + CGFloat($0) * (columnWidth + m.gutter), y: m.top, width: columnWidth, height: h) }
+      let block = columnWidth * CGFloat(n) + i.gutter * CGFloat(n - 1)
+      let x0 = i.margin + (w - block) / 2
+      insets = i
+      textArea = CGRect(x: i.margin, y: i.top, width: w, height: h)
+      columns = (0..<n).map { CGRect(x: x0 + CGFloat($0) * (columnWidth + i.gutter), y: i.top, width: columnWidth, height: h) }
     }
   }
 
@@ -531,6 +579,34 @@ public final class FoldLayoutEngine {
     return assemble(at(good), fontSize: CGFloat(good) / 4, display: false, truncated: false)
   }
 
+  /// `text` cut after its last whole word that leaves room for the ellipsis in `width`. Nil when not even
+  /// one word fits with it, so the caller falls back to cutting inside the word.
+  private static func truncatedAtWord(_ text: NSAttributedString, token: NSAttributedString, width: CGFloat) -> CTLine? {
+    let string = text.string as NSString
+    func isBreak(_ i: Int) -> Bool {
+      let c = string.character(at: i)
+      return c == 0x20 || c == 0x0A || c == 0x09
+    }
+    func lineWidth(_ line: CTLine) -> CGFloat { CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil)) }
+    let tokenWidth = lineWidth(CTLineCreateWithAttributedString(token))
+    let full = CTLineCreateWithAttributedString(text)
+    var end = CTLineGetStringIndexForPosition(full, CGPoint(x: max(0, Double(width - tokenWidth)), y: 0))
+    if end == kCFNotFound { end = string.length }
+    end = min(max(0, end), string.length)
+    while end > 0 {
+      while end > 0, !(end < string.length && isBreak(end)) { end -= 1 }
+      var cut = end
+      while cut > 0, isBreak(cut - 1) { cut -= 1 }
+      guard cut > 0 else { return nil }
+      let candidate = NSMutableAttributedString(attributedString: text.attributedSubstring(from: NSRange(location: 0, length: cut)))
+      candidate.append(token)
+      let line = CTLineCreateWithAttributedString(candidate)
+      if lineWidth(line) - CGFloat(CTLineGetTrailingWhitespaceWidth(line)) <= width { return line }
+      end = cut - 1
+    }
+    return nil
+  }
+
   private func assemble(_ a: Attempt, fontSize: CGFloat, display: Bool, truncated: Bool) -> FoldLayoutResult {
     var lines: [FoldLayoutLine] = []
     for (columnIndex, frame) in a.frames.enumerated() {
@@ -561,9 +637,12 @@ public final class FoldLayoutEngine {
       let rest = composition.text.attributedSubstring(from: NSRange(location: start, length: composition.text.length - start))
       var ellipsisAttributes = composition.text.attributes(at: start, effectiveRange: nil)
       ellipsisAttributes[.foldMark] = nil
-      let token = CTLineCreateWithAttributedString(NSAttributedString(string: "\u{2026}", attributes: ellipsisAttributes))
+      let tokenText = NSAttributedString(string: "\u{2026}", attributes: ellipsisAttributes)
+      let token = CTLineCreateWithAttributedString(tokenText)
       let full = CTLineCreateWithAttributedString(rest)
-      if let cut = CTLineCreateTruncatedLine(full, Double(column.width), .end, token) {
+      let cutLine = FoldLayoutEngine.truncatedAtWord(rest, token: tokenText, width: column.width)
+        ?? CTLineCreateTruncatedLine(full, Double(column.width), .end, token)
+      if let cut = cutLine {
         var ascent: CGFloat = 0
         var descent: CGFloat = 0
         var leading: CGFloat = 0
@@ -614,6 +693,6 @@ public final class FoldLayoutEngine {
     return FoldLayoutResult(
       k: composition.visible.count, visible: composition.visible, hiddenRuns: composition.runs,
       fontSize: fontSize, isDisplay: display, truncated: truncated, textArea: a.geometry.textArea,
-      columnRects: a.geometry.columns, lines: lines, marks: marks, sentences: sentenceRects)
+      insets: a.geometry.insets, columnRects: a.geometry.columns, lines: lines, marks: marks, sentences: sentenceRects)
   }
 }

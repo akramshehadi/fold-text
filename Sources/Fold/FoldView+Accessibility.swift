@@ -55,7 +55,8 @@ extension FoldView {
         }
         children.append(item)
       }
-      let footer = NSRect(x: FoldLayoutMetrics.margin, y: bounds.height - FoldLayoutMetrics.footer, width: max(0, bounds.width - 2 * FoldLayoutMetrics.margin), height: FoldLayoutMetrics.footer)
+      let insets = layout.insets
+      let footer = NSRect(x: insets.margin, y: bounds.height - insets.footer, width: max(0, bounds.width - 2 * insets.margin), height: insets.footer)
       children.append(element(.staticText, label: footerText(for: layout), rect: footer))
       return children
     case .empty:

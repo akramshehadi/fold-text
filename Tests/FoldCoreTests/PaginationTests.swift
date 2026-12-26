@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreText
 import XCTest
 @testable import FoldCore
 
@@ -147,5 +148,19 @@ final class PaginationTests: XCTestCase {
     XCTAssertEqual(covered, [0, 1, 2])
     let page = pagination.page(containing: 1)
     XCTAssertTrue(engine.page(pagination.range(ofPage: page), size: size, style: style).truncated)
+  }
+
+  func testACutPageEndsOnAWholeWordToo() {
+    let text = Array(repeating: "alpha beta gamma delta epsilon", count: 200).joined(separator: " ") + "."
+    let sentences = [Sentence(index: 0, text: text, paragraph: 0, indexInParagraph: 0, isHeading: false)]
+    let engine = FoldLayoutEngine()
+    engine.setDocument(sentences)
+    let result = engine.page(0..<1, size: CGSize(width: 420, height: 300), style: style)
+    XCTAssertTrue(result.truncated)
+    let earlier = result.lines.dropLast().reduce(0) { $0 + CTLineGetStringRange($1.line).length }
+    let kept = earlier + CTLineGetGlyphCount(result.lines[result.lines.count - 1].line) - 1
+    let characters = Array(text)
+    XCTAssertEqual(characters[kept], " ")
+    XCTAssertNotEqual(characters[kept - 1], " ")
   }
 }

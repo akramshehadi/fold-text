@@ -10,7 +10,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   private var controllers: [ReaderWindowController] = []
   private var queuedURLs: [URL] = []
   private var didFinishLaunching = false
-  private var cascadePoint = NSPoint.zero
   private var settings: SettingsWindowController?
   private var snapshotRunner: SnapshotRunner?
   private let recentMenu = NSMenu(title: "Open Recent")
@@ -26,13 +25,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   func applicationWillFinishLaunching(_ notification: Notification) {
     DispatchQueue.global(qos: .userInitiated).async { NLSentenceEmbedder.warmUp(language: .english) }
     recentMenu.delegate = self
-    NSApp.mainMenu = MainMenu.build(recent: recentMenu, services: servicesMenu)
+    MainMenu.registerDefaults()
+    let main = MainMenu.build(recent: recentMenu, services: servicesMenu)
+    MainMenu.editMenu(of: main)?.delegate = self
+    NSApp.mainMenu = main
     NSApp.servicesProvider = self
     if options.isAutomated { NSApp.setActivationPolicy(.accessory) }
   }
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     didFinishLaunching = true
+    pruneEditMenu()
     if options.isAutomated {
       snapshotRunner = SnapshotRunner(options: options)
       snapshotRunner?.run()
@@ -46,6 +49,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     Preferences.shared.attach(defaults)
     openInitialWindows()
     NSApp.activate()
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.pruneEditMenu() }
+  }
+
+  private func pruneEditMenu() {
+    if let main = NSApp.mainMenu, let edit = MainMenu.editMenu(of: main) { MainMenu.pruneAutoFill(from: edit) }
   }
 
   func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
@@ -112,17 +120,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     guard let window = controller.window else { return controller }
     if let frame, NSScreen.screens.contains(where: { $0.visibleFrame.intersects(frame) }), frame.width >= 100, frame.height >= 100 {
       window.setFrame(frame, display: false)
-    } else if controllers.count == 1 {
-      window.center()
-      cascadePoint = NSPoint(x: window.frame.minX, y: window.frame.maxY)
+    } else if let anchor = frontmostReader(excluding: controller)?.window {
+      window.cascadeTopLeft(from: WindowRouting.cascadeTopLeft(after: anchor.frame))
     } else {
-      if cascadePoint == .zero, let anchor = NSApp.keyWindow ?? controllers.first?.window {
-        cascadePoint = NSPoint(x: anchor.frame.minX, y: anchor.frame.maxY)
-      }
-      cascadePoint = window.cascadeTopLeft(from: cascadePoint)
+      window.center()
     }
     controller.showWindow(nil)
     return controller
+  }
+
+  private var readersFrontToBack: [ReaderWindowController] {
+    var ordered: [ReaderWindowController] = []
+    for window in NSApp.orderedWindows {
+      if let reader = window.windowController as? ReaderWindowController, !ordered.contains(where: { $0 === reader }) { ordered.append(reader) }
+    }
+    for controller in controllers where !ordered.contains(where: { $0 === controller }) { ordered.append(controller) }
+    return ordered
+  }
+
+  private func frontmostReader(excluding other: ReaderWindowController) -> ReaderWindowController? {
+    readersFrontToBack.first { $0 !== other && $0.window?.isVisible == true }
   }
 
   private var activeController: ReaderWindowController? {
@@ -160,7 +177,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   func readerDidClose(_ controller: ReaderWindowController) {
     saveState(from: controller)
     controllers.removeAll { $0 === controller }
-    if controllers.isEmpty { cascadePoint = .zero }
   }
 
   private func saveState(from controller: ReaderWindowController? = nil) {
@@ -181,8 +197,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   }
 
   @objc func openWelcome(_ sender: Any?) {
-    controllerForOpening().openWelcome()
-    activeController?.window?.makeKeyAndOrderFront(nil)
+    let readers = readersFrontToBack
+    let destination = WindowRouting.welcomeDestination(readers: readers.map {
+      WindowRouting.Reader(isShowingWelcome: $0.model.source == .welcome, isEmpty: $0.model.isEmpty)
+    })
+    let controller: ReaderWindowController
+    switch destination {
+    case .bringToFront(let index):
+      controller = readers[index]
+    case .reuseEmpty(let index):
+      controller = readers[index]
+      controller.openWelcome()
+    case .newWindow:
+      controller = makeController(contentSize: AppDelegate.defaultContentSize)
+      controller.openWelcome()
+    }
+    if controller.window?.isMiniaturized == true { controller.window?.deminiaturize(nil) }
+    controller.window?.makeKeyAndOrderFront(nil)
   }
 
   @objc func openDocument(_ sender: Any?) {
@@ -240,6 +271,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
   }
 
   func menuNeedsUpdate(_ menu: NSMenu) {
+    if menu.title == "Edit" {
+      MainMenu.pruneAutoFill(from: menu)
+      return
+    }
     guard menu === recentMenu else { return }
     menu.removeAllItems()
     let urls = NSDocumentController.shared.recentDocumentURLs

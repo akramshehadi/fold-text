@@ -41,3 +41,7 @@ The gist of a Wikipedia article led with an "External links" entry. The HTML rea
 ## Phase 4, round 1: very long texts use the lexical ranker
 
 Above 2000 sentences the sentence model costs about a millisecond per sentence even on eight cores. Those texts are ranked with the lexical embedder and finish in well under a second. The ranking is coarser. A 5000 sentence text at 23 sentences is a coarse view anyway.
+
+## The gist never exceeds twelve sentences
+
+The Gist was 12% of the text. On a 5370 sentence file that is 644 sentences, which is not a gist. It is now 12% with a floor of 3 and a ceiling of 12, so Cmd 2 always lands on a window you can take in at a glance. Unfold a Step still grows from there.

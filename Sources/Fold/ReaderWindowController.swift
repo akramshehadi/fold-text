@@ -310,7 +310,7 @@ final class ReaderWindowController: NSWindowController, NSWindowDelegate, NSMenu
   @objc func showGist(_ sender: Any?) {
     foldView.leavePaging()
     guard let n = model.document?.sentences.count, let planner = planner() else { return }
-    let target = min(n, max(3, Int((Double(n) * 0.12).rounded())))
+    let target = min(n, max(3, min(12, Int((Double(n) * 0.12).rounded()))))
     move(toContent: planner.exactly(target, startingAt: 620))
   }
 

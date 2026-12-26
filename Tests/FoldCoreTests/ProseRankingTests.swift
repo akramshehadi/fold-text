@@ -33,18 +33,18 @@ final class ProseRankingTests: XCTestCase {
     }
   }
 
-  func testWelcomeTopFiveAreUnchanged() throws {
+  func testWelcomeTopFiveStartWithTheInstruction() throws {
     let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
       .appendingPathComponent("Resources/Welcome.txt")
     let document = Document(text: try String(contentsOf: url, encoding: .utf8))
     let ranking = Ranker.rank(document, embedder: NLSentenceEmbedder(language: .english))
     let top = ranking.order.prefix(5).map { document.sentences[$0].text }
     XCTAssertEqual(top, [
-      "In 1967 Ted Nelson described a kind of writing he called stretchtext.",
-      "Push the other way and the detail would drain out again until only the bones remained.",
+      "Pull the corner of this window and this text will grow.",
+      "Push it back and the text will fold up again, keeping the sentences it could least afford to lose.",
       "A computer can now make a fair guess at which sentences matter.",
-      "A sentence that begins with \"however\" or \"this\" leans on its neighbour and should not be shown alone.",
-      "A sentence would become a paragraph, and the paragraph would become a page, without the reader ever leaving the place they were standing."
+      "In 1967 Ted Nelson described a kind of writing he called stretchtext.",
+      "For forty years a window has been a hole you look through at a document that does not care how big the hole is."
     ])
   }
 

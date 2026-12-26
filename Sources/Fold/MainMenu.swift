@@ -17,6 +17,25 @@ enum MainMenu {
     return main
   }
 
+  /// The reader has no text entry, so the system's Dictation and Emoji & Symbols items stay out of Edit.
+  static func registerDefaults() {
+    UserDefaults.standard.register(defaults: ["NSDisabledDictationMenuItem": true, "NSDisabledCharacterPaletteMenuItem": true])
+  }
+
+  static let autoFillIdentifier = NSUserInterfaceItemIdentifier("_NSMenuItemAutoFillIdentifier")
+
+  /// There is no default that stops AppKit adding AutoFill to Edit, so the item is removed after it appears,
+  /// together with the separator it brings. It matches AppKit's own item identifier and does nothing if that changes.
+  static func pruneAutoFill(from menu: NSMenu) {
+    guard menu.items.contains(where: { $0.identifier == autoFillIdentifier }) else { return }
+    for item in menu.items where item.identifier == autoFillIdentifier { menu.removeItem(item) }
+    while let last = menu.items.last, last.isSeparatorItem { menu.removeItem(last) }
+  }
+
+  static func editMenu(of main: NSMenu) -> NSMenu? {
+    main.items.first { $0.submenu?.title == "Edit" }?.submenu
+  }
+
   private static func submenuItem(_ menu: NSMenu) -> NSMenuItem {
     let item = NSMenuItem(title: menu.title, action: nil, keyEquivalent: "")
     item.submenu = menu

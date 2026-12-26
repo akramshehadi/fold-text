@@ -40,10 +40,10 @@ struct Palette {
 }
 
 enum Chrome {
-  static let font = NSFont.monospacedSystemFont(ofSize: 10, weight: .medium)
+  static let baseSize: CGFloat = 10
   static let tracking: CGFloat = 0.8
 
-  static func attributes(color: NSColor) -> [NSAttributedString.Key: Any] {
-    [.font: font, .foregroundColor: color, .kern: tracking]
+  static func attributes(color: NSColor, scale: CGFloat = 1) -> [NSAttributedString.Key: Any] {
+    [.font: NSFont.monospacedSystemFont(ofSize: baseSize * scale, weight: .medium), .foregroundColor: color, .kern: tracking * scale]
   }
 }
