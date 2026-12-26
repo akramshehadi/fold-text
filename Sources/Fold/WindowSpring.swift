@@ -6,9 +6,9 @@ final class WindowSpring {
   private weak var window: NSWindow?
   private var target = NSRect.zero
   private var velocity = [CGFloat](repeating: 0, count: 4)
+  private var position = [CGFloat](repeating: 0, count: 4)
   private var link: CADisplayLink?
 
-  private(set) var isDriving = false
   var isActive: Bool { link != nil }
   var targetFrame: NSRect { target }
 
@@ -26,6 +26,8 @@ final class WindowSpring {
     }
     guard link == nil else { return }
     velocity = [0, 0, 0, 0]
+    let start = window.frame
+    position = [start.origin.x, start.origin.y, start.size.width, start.size.height]
     let made = window.displayLink(target: self, selector: #selector(tick(_:)))
     made.add(to: .main, forMode: .common)
     link = made
@@ -38,12 +40,11 @@ final class WindowSpring {
   }
 
   @objc private func tick(_ link: CADisplayLink) {
-    guard let window else { cancel(); return }
+    guard window != nil else { cancel(); return }
     let dt = CGFloat(min(max(link.targetTimestamp - link.timestamp, 1.0 / 240), 1.0 / 20))
     let omega = 2 * CGFloat.pi / WindowSpring.response
     let decay = exp(-omega * dt)
-    let current = window.frame
-    let now = [current.origin.x, current.origin.y, current.size.width, current.size.height]
+    let now = position
     let goal = [target.origin.x, target.origin.y, target.size.width, target.size.height]
     var next = now
     var settled = true
@@ -59,14 +60,13 @@ final class WindowSpring {
       cancel()
       set(target)
     } else {
+      position = next
       set(NSRect(x: next[0], y: next[1], width: next[2], height: next[3]))
     }
   }
 
   private func set(_ frame: NSRect) {
     guard let window else { return }
-    isDriving = true
     window.setFrame(frame, display: true)
-    isDriving = false
   }
 }

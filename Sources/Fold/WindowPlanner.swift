@@ -33,15 +33,25 @@ struct WindowPlanner {
     return Array(Set(widths)).sorted()
   }
 
+  /// Narrowest width that reaches the goal without the window turning into a tower; widths are tried
+  /// from `width` outward, and the squarest result wins when none is comfortably landscape.
+  private func comfortable(goal: Int, width: CGFloat, atLeast low: CGFloat) -> CGSize? {
+    let wider = WindowPlanner.columnWidths().filter { $0 > width + 1 && $0 <= bounds.width }
+    var best: CGSize?
+    for candidate in [min(width, bounds.width)] + wider {
+      guard let height = minimalHeight(forFit: goal, width: candidate, atLeast: low) else { continue }
+      let size = CGSize(width: candidate, height: height)
+      if height <= candidate * 0.9 { return size }
+      if best.map({ height / candidate < $0.height / $0.width }) ?? true { best = size }
+    }
+    return best
+  }
+
   func growing(to target: Int, from size: CGSize) -> CGSize {
     let goal = min(max(target, 1), fold.count)
-    let wider = WindowPlanner.columnWidths().filter { $0 > size.width + 1 && $0 <= bounds.width }
-    for width in [min(size.width, bounds.width)] + wider {
-      if let height = minimalHeight(forFit: goal, width: width, atLeast: size.height) {
-        return CGSize(width: width, height: height)
-      }
-    }
-    return CGSize(width: max(size.width, wider.last ?? size.width), height: bounds.height)
+    if let found = comfortable(goal: goal, width: size.width, atLeast: size.height) { return found }
+    let widest = WindowPlanner.columnWidths().last { $0 <= bounds.width } ?? size.width
+    return CGSize(width: max(size.width, widest), height: bounds.height)
   }
 
   func shrinking(to target: Int, from size: CGSize) -> CGSize {
@@ -57,15 +67,20 @@ struct WindowPlanner {
     return best
   }
 
+  /// The roomiest small window whose body-size fit is a single sentence, so it can be set in display type.
+  func oneSentence() -> CGSize {
+    let candidates: [CGSize] = [
+      CGSize(width: 420, height: 230), CGSize(width: 380, height: 230), CGSize(width: 380, height: 200),
+      CGSize(width: 360, height: 180), CGSize(width: 340, height: 170), CGSize(width: 300, height: 160),
+    ]
+    return candidates.first { fit($0) == 1 } ?? minimum
+  }
+
   func exactly(_ target: Int, startingAt width: CGFloat) -> CGSize {
     let goal = min(max(target, 1), fold.count)
-    let wider = WindowPlanner.columnWidths().filter { $0 > width + 1 && $0 <= bounds.width }
-    for candidate in [min(width, bounds.width)] + wider {
-      if let height = minimalHeight(forFit: goal, width: candidate, atLeast: minimum.height) {
-        return CGSize(width: candidate, height: height)
-      }
-    }
-    return CGSize(width: max(width, wider.last ?? width), height: bounds.height)
+    if let found = comfortable(goal: goal, width: width, atLeast: minimum.height) { return found }
+    let widest = WindowPlanner.columnWidths().last { $0 <= bounds.width } ?? width
+    return CGSize(width: max(width, widest), height: bounds.height)
   }
 }
 

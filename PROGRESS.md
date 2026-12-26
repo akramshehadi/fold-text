@@ -48,3 +48,6 @@ Phase 2: DESIGN.md brief, three rendered visual directions, pick one, icon.
 - Running: a subagent is building the interface in Sources/Fold plus FoldLayout and its tests. It adds launch arguments --snapshot and --frames for headless checks.
 - Next: review its diff, run the tests, launch the real app through computer-use, then Phase 4 rounds. Test documents are in testdata/.
 - Build: CLANG_MODULE_CACHE_PATH=$PWD/build/mc xcodebuild -project Fold.xcodeproj -scheme Fold -derivedDataPath build/DerivedData build (unsandboxed).
+- Interface landed in a798f90. Live walkthrough under way through computer-use app_* tools. Issues 3 to 7 fixed and retested live. 73 tests pass.
+- Still to verify live: corner drag (needs the window on the current Space, so use --frames instead), copy and export, Open, Open Location, Open Recent, New Window, empty and error states, light mode, full screen, Settings, text size, drag and drop, restore on relaunch, idle CPU and memory.
+- Known issues to fix: huge.txt ranking takes over 90 s, binary.txt error text is misleading, NSAllowsArbitraryLoads is broad, missing tests for WindowPlanner and friends.

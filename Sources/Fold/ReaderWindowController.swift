@@ -195,12 +195,14 @@ final class ReaderWindowController: NSWindowController, NSWindowDelegate, NSMenu
     model.restore(content)
   }
 
-  private func setPinned(_ pins: Set<Int>, actionName: String) {
+  private func setPinned(_ pins: Set<Int>, actionName: String, restoring frame: NSRect? = nil) {
     let previous = model.pinned
     guard previous != pins else { return }
-    history.registerUndo(withTarget: self) { $0.setPinned(previous, actionName: actionName) }
+    let frameBefore = spring.isActive ? spring.targetFrame : window?.frame
+    history.registerUndo(withTarget: self) { $0.setPinned(previous, actionName: actionName, restoring: frameBefore) }
     history.setActionName(actionName)
     model.pinned = pins
+    if let frame, window?.styleMask.contains(.fullScreen) == false { spring.animate(to: frame) }
   }
 
   func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? { history }
@@ -277,7 +279,8 @@ final class ReaderWindowController: NSWindowController, NSWindowDelegate, NSMenu
   }
 
   @objc func showOneSentence(_ sender: Any?) {
-    move(toContent: CGSize(width: 380, height: 230))
+    guard let planner = planner() else { return }
+    move(toContent: planner.oneSentence())
   }
 
   @objc func showGist(_ sender: Any?) {
@@ -368,12 +371,11 @@ final class ReaderWindowController: NSWindowController, NSWindowDelegate, NSMenu
     spring.cancel()
   }
 
-  func windowDidResize(_ notification: Notification) {
-    if spring.isActive, !spring.isDriving { spring.cancel() }
+  func windowWillMove(_ notification: Notification) {
+    spring.cancel()
   }
 
   func windowDidMove(_ notification: Notification) {
-    if spring.isActive, !spring.isDriving { spring.cancel() }
     host?.readerDidChange(self)
   }
 

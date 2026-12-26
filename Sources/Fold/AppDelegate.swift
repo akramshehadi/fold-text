@@ -125,6 +125,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
   private var activeController: ReaderWindowController? {
     if let current = NSApp.keyWindow?.windowController as? ReaderWindowController { return current }
+    for window in NSApp.orderedWindows {
+      if let reader = window.windowController as? ReaderWindowController { return reader }
+    }
     return controllers.last
   }
 
@@ -277,9 +280,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     case #selector(biggerText(_:)): return Preferences.shared.bodySize < Preferences.sizeRange.upperBound
     case #selector(smallerText(_:)): return Preferences.shared.bodySize > Preferences.sizeRange.lowerBound
     case #selector(actualSize(_:)): return Preferences.shared.bodySize != Preferences.defaultSize
-    default: return true
+    default:
+      if let action = item.action, let reader = activeController, reader.responds(to: action) {
+        return reader.validateMenuItem(item)
+      }
+      return true
     }
   }
+
+  // Menu commands still reach a reader when Fold is in the background and has no main window.
+  override func responds(to selector: Selector!) -> Bool {
+    if super.responds(to: selector) { return true }
+    guard let selector, AppDelegate.readerCommands.contains(selector) else { return false }
+    return activeController != nil
+  }
+
+  override func forwardingTarget(for selector: Selector!) -> Any? {
+    if let selector, AppDelegate.readerCommands.contains(selector) { return activeController }
+    return super.forwardingTarget(for: selector)
+  }
+
+  private static let readerCommands: Set<Selector> = [
+    #selector(ReaderWindowController.undo(_:)), #selector(ReaderWindowController.redo(_:)),
+    #selector(ReaderWindowController.refoldEverything(_:)), #selector(ReaderWindowController.unfoldStep(_:)),
+    #selector(ReaderWindowController.foldStep(_:)), #selector(ReaderWindowController.showOneSentence(_:)),
+    #selector(ReaderWindowController.showGist(_:)), #selector(ReaderWindowController.showEverything(_:)),
+    #selector(ReaderWindowController.copy(_:)), #selector(ReaderWindowController.copyEverything(_:)),
+    #selector(ReaderWindowController.paste(_:)), #selector(ReaderWindowController.exportVisibleText(_:)),
+  ]
 
   // MARK: Services
 
